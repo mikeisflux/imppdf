@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import Script from 'next/script';
 import { TOOLS, Tool } from '@/lib/tools';
 import { siteContact } from '@/lib/config';
 
@@ -40,6 +41,16 @@ export function SiteFooter() {
             );
           })}
         </div>
+
+        {/* Divinity Comics network strip, served by IndieCrowdfund. The loader
+            fills this div (rather than replacing itself, which with next/script
+            would land the iframe at the end of <body>); it sizes the iframe to
+            its content, excludes this site's own chip and tags every click
+            with utm_source=impositionpdf. Marketing pages only — this footer
+            is not rendered in the /app editor. Light to match the paper theme. */}
+        <div className="pp-footer-network" data-icf-network="" data-layout="strip" data-theme="light"
+          data-exclude="impositionpdf" data-from="impositionpdf" />
+        <Script src="https://indiecrowdfund.com/embed/network.js" strategy="lazyOnload" />
 
         <div className="pp-footer-bottom">
           <div className="muted">
