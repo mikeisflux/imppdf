@@ -27,9 +27,9 @@ test('pen jig: 50 pens — 25 rows (12 + 13) at 16.3 mm from 17, two mirrored co
   assert.ok(Math.abs(rowCenterMm(PEN_JIG_DEFAULTS, 12) - (17 + 12 * 16.3)) < 1e-9); // row 13 (first of the second half): pitch runs through the seam
   // Row 12 sits in the first quadrant (seam ~206 mm), row 13 in the second.
   assert.ok(rowCenterMm(PEN_JIG_DEFAULTS, 11) < 206 && rowCenterMm(PEN_JIG_DEFAULTS, 12) > 206);
-  // Column A zone from the stylus: 12 + 36 = 48 → 118; column B mirrored: 330 − 118 = 212 → 282.
-  assert.deepEqual([a1.x, a1.x + a1.w], [48, 118]);
-  assert.deepEqual([b1.x, b1.x + b1.w], [212, 282]);
+  // Column A zone from the stylus: 12 + 36 = 48 → 108 (60 mm, owner); column B mirrored: 330 − 108 = 222 → 282.
+  assert.deepEqual([a1.x, a1.x + a1.w], [48, 108]);
+  assert.deepEqual([b1.x, b1.x + b1.w], [222, 282]);
   assert.equal(a1.flip, false); assert.equal(b1.flip, true);
   assert.equal(a1.h, 7); assert.equal(a1.y, 13.5);
   // A half gap at the seam shifts the second half only.
@@ -81,7 +81,7 @@ test('imposeDivinityPens: a logo is embedded once and drawn in every zone, with 
   assert.equal((t.match(/ re f Q/g) ?? []).length, 50, 'W1 box under every opaque logo');
   // A PDF logo is a FORM XObject at its own point size (100 x 50 here), so its
   // matrix is the SCALE onto the box, never the box size: logo-only at 90% of
-  // a 70 mm zone and 7 mm tall → 14 mm wide (2:1), i.e. 14 mm / 100 pt.
+  // a 60 mm zone and 7 mm tall → 14 mm wide (2:1), i.e. 14 mm / 100 pt.
   const forms = Array.from(t.matchAll(/([-\d.]+) 0 0 ([-\d.]+) [-\d.]+ [-\d.]+ cm \/Logo Do/g)).map((m) => [Math.abs(+m[1]!), Math.abs(+m[2]!)]);
   assert.equal(forms.length, 50);
   const boxW = (7 * 2) * 72 / 25.4, boxH = 7 * 72 / 25.4;
