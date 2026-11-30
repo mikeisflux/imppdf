@@ -263,3 +263,99 @@ export async function imposeDivinityPens(opts: DivinityPensOptions): Promise<Pen
   doc.setTitle('Divinity Pens');
   return { bytes: await doc.save({ useObjectStreams: false }), pens, problems };
 }
+
+/* ── TIFF for the flatbed ──────────────────────────────────────────────────────
+ * The UV printer takes the same file as the box (rules 1–6, 8, 10): 8-bit RGB
+ * + a named transparency + spot channels W1 and V1, uncompressed, interleaved,
+ * Photoshop polarity (0 = full ink). The pens PDF is rendered by pdf.js with a
+ * transparent background, so the alpha IS the ink coverage: W1 mirrors it
+ * (choked `chokePx` so misregistration never shows a white halo past a glyph —
+ * small text, so a lighter choke than the box's 3), V1 mirrors it unchoked as
+ * the sealant. Nothing is flooded: an empty pen zone is alpha 0 and gets no
+ * white, no varnish, no color. */
+
+export interface PensTiffOptions extends DivinityPensOptions {
+  dpi?: number;         // default 300
+  chokePx?: number;     // W1 choke in px at that dpi (default 2)
+  varnish?: boolean;    // V1 plate (default ON)
+}
+
+/** RGBA → R,G,B,A,W1,V1 planes, ink level (255 = full), then inverted to
+ *  Photoshop polarity. Pure, so it is unit-testable; the renderer feeds it. */
+export function pensPlanesFromRgba(
+  rgba: Uint8ClampedArray | Uint8Array, w: number, h: number, opts: { chokePx?: number; varnish?: boolean; white?: boolean } = {},
+): { spp: number; buf: Uint8Array } {
+  const spp = 6;
+  const buf = new Uint8Array(w * h * spp);
+  const alpha = new Uint8Array(w * h);
+  for (let i = 0, p = 0, q = 0; i < w * h; i++, p += 4, q += spp) {
+    // Seam guard at the extremes only (rule 6): snap 250–255 → 255, 0–5 → 0.
+    const ra = rgba[p + 3]!;
+    const a = ra >= 250 ? 255 : ra <= 5 ? 0 : ra;
+    alpha[i] = a;
+    buf[q] = rgba[p]!; buf[q + 1] = rgba[p + 1]!; buf[q + 2] = rgba[p + 2]!; buf[q + 3] = a;
+  }
+  const white = opts.white !== false, varnish = opts.varnish !== false;
+  let w1: Uint8Array = alpha;
+  if (white && (opts.chokePx ?? 2) > 0) {
+    w1 = chokeSync(alpha, w, h, Math.round(opts.chokePx ?? 2));
+  }
+  for (let i = 0, q = 4; i < w * h; i++, q += spp) {
+    buf[q] = 255 - (white ? w1[i]! : 0);          // W1, inverted: 0 = full ink
+    buf[q + 1] = 255 - (varnish ? alpha[i]! : 0); // V1, inverted, unchoked
+  }
+  return { spp, buf };
+}
+
+// Separable min filter, same as impose.ts chokePlane (kept local so the pure
+// plane builder has no runtime dependency on the big module).
+function chokeSync(src: Uint8Array, w: number, h: number, r: number): Uint8Array {
+  if (r <= 0) return src;
+  const tmp = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) {
+    const row = y * w;
+    for (let x = 0; x < w; x++) {
+      let mn = (x - r < 0 || x + r > w - 1) ? 0 : 255;
+      const lo = Math.max(0, x - r), hi = Math.min(w - 1, x + r);
+      for (let k = lo; k <= hi && mn > 0; k++) { const v = src[row + k]!; if (v < mn) mn = v; }
+      tmp[row + x] = mn;
+    }
+  }
+  const out = new Uint8Array(w * h);
+  for (let x = 0; x < w; x++) {
+    for (let y = 0; y < h; y++) {
+      let mn = (y - r < 0 || y + r > h - 1) ? 0 : 255;
+      const lo = Math.max(0, y - r), hi = Math.min(h - 1, y + r);
+      for (let k = lo; k <= hi && mn > 0; k++) { const v = tmp[k * w + x]!; if (v < mn) mn = v; }
+      out[y * w + x] = mn;
+    }
+  }
+  return out;
+}
+
+/** The flatbed file: the pens page rendered at `dpi` with the W1/V1 plates
+ *  from its own coverage. Browser only (pdf.js + canvas). */
+export async function divinityPensTiff(opts: PensTiffOptions): Promise<Uint8Array> {
+  const dpi = opts.dpi ?? 300;
+  // Render WITHOUT the vector W1 separation: a composite renderer would paint
+  // it white into the RGB. The plates come from the alpha instead.
+  const { bytes } = await imposeDivinityPens({ ...opts, whiteUnder: false });
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const pdfjs: any = await import('pdfjs-dist');
+  try { pdfjs.GlobalWorkerOptions.workerSrc = (await import('pdfjs-dist/build/pdf.worker.min.mjs?url')).default; } catch { /* bundler resolves worker */ }
+  const doc = await pdfjs.getDocument({ data: bytes.slice() }).promise;
+  const pg = await doc.getPage(1);
+  const vp = pg.getViewport({ scale: dpi / 72 });
+  const W = Math.max(1, Math.round(vp.width)), H = Math.max(1, Math.round(vp.height));
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const canvas: any = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(W, H)
+    : Object.assign(document.createElement('canvas'), { width: W, height: H });
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  await pg.render({ canvasContext: ctx, viewport: vp, transform: [1, 0, 0, 1, 0, 0], background: 'rgba(0,0,0,0)' }).promise;
+  const img = ctx.getImageData(0, 0, W, H).data as Uint8ClampedArray;
+  try { await doc.destroy(); } catch { /* ignore */ }
+  const { buf } = pensPlanesFromRgba(img, W, H, { chokePx: opts.chokePx ?? 2, varnish: opts.varnish !== false, white: opts.whiteUnder !== false });
+  const { encodeRgbSpotTiff } = await import('./tiff.ts');
+  const { srgbProfile } = await import('./srgb-profile.ts');
+  return encodeRgbSpotTiff({ width: W, height: H, interleaved: buf, spotNames: ['W1', 'V1'], alpha: true, iccProfile: srgbProfile(), dpi });
+}

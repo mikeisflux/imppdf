@@ -2906,6 +2906,52 @@ const PEN_JIG_FIELDS: { k: keyof import('@/lib/imposition-toolkit/fit/divinity-p
   { k: 'zoneHMm', label: 'Band height', help: 'How much of the barrel’s top prints cleanly; ~7 of a 10 mm pen.' },
 ];
 
+function DivinityPensTiffExport({ s, up, hasContent }: { s: StepSettings; up: (patch: StepSettings) => void; hasContent: boolean }) {
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const dpi = s.tiffDpi ?? 300;
+  async function download() {
+    setBusy(true); setErr('');
+    try {
+      const { divinityPensTiff } = await import('@/lib/imposition-toolkit/pens');
+      const { downloadFile } = await import('@/lib/imposition-toolkit/impose');
+      const img = s.image as { bytes?: Uint8Array; name?: string } | null;
+      const tiff = await divinityPensTiff({
+        jig: s.jig ?? {}, text: s.text ?? '', perPen: !!s.perPen, font: s.font ?? 'Helvetica-Bold',
+        color: s.color ?? '#ffffff', sizePt: s.sizePt ?? 0,
+        image: img?.bytes ? { bytes: img.bytes, name: img.name } : null,
+        imagePos: s.imagePos ?? 'left', imageFrac: s.imageFrac ?? 0.3,
+        readToward: s.readToward ?? 'tip', align: s.align ?? 'center',
+        whiteUnder: s.whiteUnder !== false, varnish: s.varnish !== false, testGrid: !!s.testGrid,
+        bed: s.bed ?? null, dpi, chokePx: s.chokePx ?? 2,
+      });
+      downloadFile(tiff, 'divinity-pens.tif', 'image/tiff');
+    } catch (e) { setErr(e instanceof Error ? e.message : 'TIFF export failed.'); }
+    finally { setBusy(false); }
+  }
+  return (
+    <Section label="// TIFF FOR THE FLATBED" help="The same file the box uses: uncompressed, interleaved 8-bit RGB with the transparency and the W1 (white) and V1 (varnish) spot channels after it, Photoshop polarity (black = ink). W1 and V1 follow the ink exactly — an empty zone gets nothing.">
+      <div className="pe-row" style={{ gap: 8, alignItems: 'center' }}>
+        <span className="pe-label-sm" style={{ width: 60 }}>Resolution</span>
+        <select className="pe-select" value={dpi} onChange={(e) => up({ tiffDpi: Number(e.target.value) })} style={{ width: 130 }}>
+          {[300, 450, 600].map((d) => <option key={d} value={d}>{d} dpi</option>)}
+        </select>
+        <span className="pe-label-sm">White choke</span>
+        <input className="pe-input" type="number" min={0} max={6} value={s.chokePx ?? 2} onChange={(e) => up({ chokePx: Math.max(0, Math.min(6, Number(e.target.value) || 0)) })} style={{ width: 60 }} />
+        <span className="pe-label-sm">px</span>
+      </div>
+      <Check icon="droplet" label="Gloss varnish (V1)" sub="Over every mark, unchoked — the sealant" checked={s.varnish !== false} onChange={(v) => up({ varnish: v })} />
+      <div className="pe-row" style={{ gap: 8, alignItems: 'center', marginTop: 8 }}>
+        <button className="pe-btn" onClick={download} disabled={busy || !hasContent}>{busy ? 'Rendering…' : 'Download TIFF'}</button>
+        {err ? <span className="pe-note" style={{ margin: 0, color: '#c0392b' }}>{err}</span> : null}
+      </div>
+      <div className="pe-note" style={{ marginTop: 8 }}>
+        The PDF download is the layout for checking; <b>this TIFF is what goes to the X600</b>. W1 is choked {s.chokePx ?? 2} px inside the glyphs so a hair of misregistration never shows a white edge; V1 is not choked.
+      </div>
+    </Section>
+  );
+}
+
 function DivinityPensPanel(p: PanelProps) {
   const { s, up, onLoadSource, sourceBytes } = p;
   const [geo, setGeo] = useState<typeof import('@/lib/imposition-toolkit/fit/divinity-pens') | null>(null);
@@ -3017,6 +3063,7 @@ function DivinityPensPanel(p: PanelProps) {
         <Check icon="droplet" label="White under-base (W1)" sub="The same glyphs and logo in spot W1 beneath the color, so it reads on a dark barrel" checked={s.whiteUnder !== false} onChange={(v) => up({ whiteUnder: v })} />
         <Check icon="grid" label="Test grid" sub="Outline every zone and pen axis with its row number — print it on the jig (or a sheet laid on it) and read where the outlines land against the barrels" checked={!!s.testGrid} onChange={(v) => up({ testGrid: v })} />
       </Section>
+      <DivinityPensTiffExport s={s} up={up} hasContent={hasContent} />
       <Section label="// JIG" help="Measured off the photos against a steel rule, so each figure is ±1 mm. Hone with the test grid: an outline that lands 1 mm toward the stylus on every pen means the zone start is 1 mm short, so add it here. Blank fields use the measured defaults.">
         {PEN_JIG_FIELDS.map((f) => (
           <div key={f.k} className="pe-row" style={{ gap: 8, alignItems: 'center', marginBottom: 6 }} title={f.help}>

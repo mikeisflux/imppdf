@@ -313,7 +313,13 @@ by explicit owner instruction — do not "fix" it to combine pages.
   in the chosen color, with **W1 under every mark as a REAL plate**: the same
   glyphs in Separation W1 under the colored glyphs, a PNG logo's alpha plane
   (or its full box when opaque) — never a flooded zone. The page is the jig
-  1:1, or a bed with the jig offset on it. A Separation image XObject's
+  1:1, or a bed with the jig offset on it. **The file for the X600 is the
+  TIFF** (`divinityPensTiff`): the pens page rendered by pdf.js with a
+  transparent background (and WITHOUT its vector W1, which a composite
+  renderer would paint white into the RGB), so the alpha is the ink
+  coverage; R,G,B,A,W1,V1 per rules 1–6 and 10, W1 = alpha choked `chokePx`
+  (default 2 — small text, lighter than the box's 3), V1 = alpha unchoked,
+  both inverted, empty zones get nothing. A Separation image XObject's
   `/ColorSpace` is the Separation array by REF, never the resource name
   (that is defined only for inline images; pdf.js rejects it on an XObject and
   paints the plate gray).

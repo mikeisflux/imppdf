@@ -86,3 +86,24 @@ test('imposeDivinityPens: a logo is embedded once and drawn in every zone, with 
   const sz = (await PDFDocument.load(onBed.bytes)).getPage(0).getSize();
   assert.ok(Math.abs(sz.width - 600 * 72 / 25.4) < 0.01 && Math.abs(sz.height - 450 * 72 / 25.4) < 0.01);
 });
+
+test('pensPlanesFromRgba: W1/V1 mirror the alpha, inverted; W1 choked, V1 not; empty gets nothing', async () => {
+  const { pensPlanesFromRgba } = await import('../src/lib/imposition-toolkit/pens.ts');
+  const w = 40, h = 20;
+  const rgba = new Uint8Array(w * h * 4);
+  // A solid yellow block x 10..29, y 5..14 on a transparent page, with one soft edge pixel column at x=30 (alpha 128)
+  for (let y = 5; y < 15; y++) for (let x = 10; x <= 30; x++) {
+    const i = (y * w + x) * 4; rgba[i] = 255; rgba[i + 1] = 212; rgba[i + 2] = 0; rgba[i + 3] = x === 30 ? 128 : 252;
+  }
+  const { spp, buf } = pensPlanesFromRgba(rgba, w, h, { chokePx: 2 });
+  assert.equal(spp, 6);
+  const px = (x: number, y: number) => Array.from(buf.subarray((y * w + x) * spp, (y * w + x) * spp + 6));
+  assert.deepEqual(px(20, 10), [255, 212, 0, 255, 0, 0], 'inside: full alpha (252 snapped to 255), W1 full ink (0), V1 full ink (0)');
+  assert.deepEqual(px(2, 2), [0, 0, 0, 0, 255, 255], 'empty: no color, no white, no varnish');
+  assert.deepEqual(px(10, 10).slice(3), [255, 255, 0], 'edge pixel: alpha full, W1 choked away (255 = no ink), V1 still full');
+  assert.deepEqual(px(12, 10).slice(3), [255, 0, 0], '2 px in: W1 back to full ink');
+  assert.equal(px(30, 10)[5], 255 - 128, 'the soft edge keeps its own anti-aliasing in V1');
+  // No choke, no varnish.
+  const plain = pensPlanesFromRgba(rgba, w, h, { chokePx: 0, varnish: false }).buf;
+  assert.deepEqual(Array.from(plain.subarray((10 * w + 10) * 6 + 3, (10 * w + 10) * 6 + 6)), [255, 0, 255]);
+});
