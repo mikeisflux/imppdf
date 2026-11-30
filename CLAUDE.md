@@ -303,10 +303,11 @@ by explicit owner instruction — do not "fix" it to combine pages.
   down the ~425 mm side (the seam at ~206 mm, the pitch running through it), two columns across the ~330 mm side with the pens pointing at
   each other (chrome tips meet at the center seam, stylus ends at the outer
   edges). The print zone is the long barrel between the clip band and the
-  double rings: `zoneStartMm` 36 + `zoneLenMm` **60** from the stylus end at
-  `penStartMm` 12 (owner: "the printable area on each pen is only 60mm
-  long" — the zone start stays, the end pulls in, both columns), a
-  `zoneHMm` 7 band on a ~10 mm pen. **Every figure was
+  double rings: `zoneStartMm` 36 + `zoneLenMm` **55** from the stylus end at
+  `penStartMm` 12 (owner, after the first pens printed: the zone start
+  stays, the end pulls in, both columns), a `zoneHMm` **5** band on a ~10 mm
+  pen (owner: 7 reached ~44° down the barrel and filled shapes came out
+  ragged at the edges; 5 keeps the art within ~30°). **Every figure was
   read off photographs against a steel rule (2026-11-30), so each is ±1 mm;
   they are editable on the step and the TEST GRID (zone outlines, pen axes,
   row labels A1..A25 / B1..B25) is how they get honed** — read where an

@@ -13,9 +13,11 @@
  * long: black stylus nib, chrome ring, a short rubber section, the chrome
  * clip band, then the LONG BARREL (~70 mm) down to the double chrome rings,
  * a short lower barrel and the chrome cone tip. The long barrel is the print
- * zone — and the owner's figure for what actually prints on it is 60 mm
- * (2026-11-30: "the printable area on each pen is only 60mm long"), so the
- * zone is 60 from the same start, the end pulled in, on both columns. Its diameter is ~10 mm; a UV flatbed prints the top of the cylinder
+ * zone — and the owner's figures for what actually prints on it, after the
+ * first pens came off the flatbed (2026-11-30), are 55 mm long from the same
+ * start (the end pulled in, both columns) and a 5 mm band: the 7 mm band
+ * reached ~44° down each side of the 10 mm barrel and the edges of filled
+ * shapes came out ragged; 5 mm keeps the art within ~30°. Its diameter is ~10 mm; a UV flatbed prints the top of the cylinder
  * cleanly over roughly the middle 7 mm, so that is the band.
  *
  * Every figure here was measured off photographs against a steel rule at
@@ -46,7 +48,7 @@ export interface PenJigSpec {
 export const PEN_JIG_DEFAULTS: PenJigSpec = {
   jigWMm: 330, jigLMm: 425,
   rows: 25, pitchMm: 16.3, firstRowMm: 17, halfGapMm: 0, rowsPerHalf: 12,
-  penStartMm: 12, zoneStartMm: 36, zoneLenMm: 60, zoneHMm: 7,
+  penStartMm: 12, zoneStartMm: 36, zoneLenMm: 55, zoneHMm: 5,
   cols: 2,
 };
 
