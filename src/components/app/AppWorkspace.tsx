@@ -20,6 +20,7 @@ const PLUGIN_TO_PRESS_OP: Record<string, string> = {
   merge: 'merge', split: 'split',
   repair: 'pdfrepair',
   flatten: 'flatten',
+  divinitypens: 'divinitypens',
 };
 
 interface Entitlement {

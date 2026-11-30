@@ -59,6 +59,7 @@ export const Icons = {
   replicateIc: (p = {}) => <S {...p}><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /></S>,
   barcodeIc: (p = {}) => <S {...p}><path d="M4 5v14M8 5v14M11 5v8M14 5v14M18 5v10M21 5v14" /></S>,
   brailleIc: (p = {}) => <S {...p}><circle cx="7" cy="6" r="1.6" /><circle cx="7" cy="12" r="1.6" /><circle cx="7" cy="18" r="1.6" /><circle cx="14" cy="6" r="1.6" /><circle cx="14" cy="18" r="1.6" /><circle cx="20" cy="12" r="1.6" /></S>,
+  penIc: (p = {}) => <S {...p}><path d="M4 20l1.5-5L16 4.5a2.1 2.1 0 0 1 3 3L8.5 18 4 20Z" /><path d="M13.5 7l3.5 3.5" /><path d="M4 20h6" /></S>,
   droplet: (p = {}) => <S {...p}><path d="M12 3c3 4.5 6 7.6 6 11a6 6 0 1 1-12 0c0-3.4 3-6.5 6-11Z" /><path d="M9 14a3 3 0 0 0 3 3" /></S>,
   dimensionsIc: (p = {}) => <S {...p}><path d="M3 12h18M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3" /><path d="M3 5h18M3 19h18" /></S>,
   // toolbar
@@ -178,6 +179,7 @@ export const OP_GROUPS: OpGroup[] = [
   { label: '// PACKAGING', ops: [
     { id: 'boxcarton', label: 'Box / Carton', icon: 'cuttermarks', tip: 'Folding-carton die flat positioned for die-cutting.' },
     { id: 'presfolder', label: 'Presentation Folder', icon: 'folder', tip: 'Presentation folder die flat with pocket and glue tabs.' },
+    { id: 'divinitypens', label: 'Divinity Pens', icon: 'penIc', tip: 'The pen jig on the UV flatbed: 26 rows × 2 columns of stylus pens. Type the text (one for all, or one line per pen), pick its color and font, add a logo, and every pen’s print zone is filled with a W1 white under-base beneath it. A test grid prints the zone outlines for honing the jig figures.' },
     { id: 'divinitybox', label: 'Divinity Box', icon: 'divinityBoxIc', tip: 'The 300×575 mm box flat: upload art for panels A–D, with a white under-base (W1) and optional varnish (V1) spot layer for printing on black stock.' },
   ] },
   { label: '// ADVANCED', ops: [

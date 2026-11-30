@@ -32,7 +32,7 @@ export type StepType =
   | 'collating' | 'omr' | 'gathering' | 'laymarks' | 'watermark' | 'pagenumbers'
   | 'stickers' | 'calendar' | 'insertpages' | 'mix' | 'nudge' | 'backdrop'
   | 'coloreffects' | 'colormanage' | 'barcode' | 'dimensions' | 'whitevarnish'
-  | 'braille' | 'editpdf' | 'pdfx' | 'fierybooklet' | 'fieryserial' | 'replicate' | 'indexcard' | 'artprint' | 'prooflabel' | 'removebg' | 'pbcover' | 'raisedmetal' | 'divinitybox' | 'pdfrepair' | 'mediafix' | 'divinitycards' | 'a4bizcards' | 'flatten';
+  | 'braille' | 'editpdf' | 'pdfx' | 'fierybooklet' | 'fieryserial' | 'replicate' | 'indexcard' | 'artprint' | 'prooflabel' | 'removebg' | 'pbcover' | 'raisedmetal' | 'divinitybox' | 'pdfrepair' | 'mediafix' | 'divinitycards' | 'a4bizcards' | 'flatten' | 'divinitypens';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type StepSettings = Record<string, any>;
@@ -167,6 +167,13 @@ export function defaultSettings(type: StepType): StepSettings {
          11 x 17 (two Letter halves of 8). No gutters are stored: an untyped
          gap takes the template's figure for the stock. */
       return { sheet: 'a4', front: null, back: null, page: 1, backPage: 2, backs: true, spinBacks: false, addMarks: true, regMark: true };
+    case 'divinitypens':
+      /* The pen jig (fit/divinity-pens.ts): text and/or a logo in every pen's
+         print zone, W1 under it. Jig figures come from PEN_JIG_DEFAULTS unless
+         typed here; the test grid is for honing them. */
+      return { text: '', perPen: false, font: 'Helvetica-Bold', color: '#ffffff', sizePt: 0,
+        image: null, imagePos: 'left', imageFrac: 0.3, readToward: 'tip', align: 'center',
+        whiteUnder: true, testGrid: false, jig: {} };
     case 'flatten':
       /* Render every page flat and write it back as one image per page: no
          soft masks, groups, blend modes or wrapper XObjects can survive. 300
@@ -693,6 +700,22 @@ export async function runPipeline(bytes: Uint8Array, steps: WorkflowStep[], forE
           regEdge: s.regEdge, regBarLenMm: s.regBarLenMm, regBarDepthMm: s.regBarDepthMm,
           addMarks: s.addMarks !== false,
         });
+        break;
+      }
+      case 'divinitypens': {
+        // Self-contained like the box: builds from the step's own text and
+        // logo and ignores the pipeline input.
+        const { imposeDivinityPens } = await import('@/lib/imposition-toolkit/pens');
+        const img = s.image as { bytes?: Uint8Array; name?: string } | null;
+        b = (await imposeDivinityPens({
+          jig: s.jig ?? {}, text: s.text ?? '', perPen: !!s.perPen, font: s.font ?? 'Helvetica-Bold',
+          color: s.color ?? '#ffffff', sizePt: s.sizePt ?? 0,
+          image: img?.bytes ? { bytes: img.bytes, name: img.name } : null,
+          imagePos: s.imagePos ?? 'left', imageFrac: s.imageFrac ?? 0.3,
+          readToward: s.readToward ?? 'tip', align: s.align ?? 'center',
+          whiteUnder: s.whiteUnder !== false, testGrid: !!s.testGrid,
+          bed: s.bed ?? null,
+        })).bytes;
         break;
       }
       case 'flatten': {

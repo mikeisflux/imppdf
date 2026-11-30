@@ -2891,6 +2891,168 @@ function FlattenPanel({ s, up, sourceBytes, pageSizes = [], pageCount = 0 }: Pan
   );
 }
 
+/* ── Divinity Pens ─────────────────────────────────────────────────────────── */
+const PEN_JIG_FIELDS: { k: keyof import('@/lib/imposition-toolkit/fit/divinity-pens').PenJigSpec; label: string; help: string }[] = [
+  { k: 'jigWMm', label: 'Jig width (along the pens)', help: 'The short side, stylus edge to stylus edge.' },
+  { k: 'jigLMm', label: 'Jig length (down the rows)', help: 'The long side.' },
+  { k: 'rows', label: 'Rows', help: 'Both halves together.' },
+  { k: 'pitchMm', label: 'Row pitch', help: 'Pen axis to pen axis.' },
+  { k: 'firstRowMm', label: 'First row', help: 'Row 1 axis from the top edge.' },
+  { k: 'rowsPerHalf', label: 'Rows per half', help: 'Where the seam falls.' },
+  { k: 'halfGapMm', label: 'Extra gap at the seam', help: '0 when the pitch runs straight through.' },
+  { k: 'penStartMm', label: 'Stylus end from the edge', help: 'Column A from the left; column B is the mirror from the right.' },
+  { k: 'zoneStartMm', label: 'Zone start along the pen', help: 'From the stylus end to where the long barrel begins (past the clip band).' },
+  { k: 'zoneLenMm', label: 'Zone length', help: 'The long barrel, clip band to the double rings.' },
+  { k: 'zoneHMm', label: 'Band height', help: 'How much of the barrel’s top prints cleanly; ~7 of a 10 mm pen.' },
+];
+
+function DivinityPensPanel(p: PanelProps) {
+  const { s, up, onLoadSource, sourceBytes } = p;
+  const [geo, setGeo] = useState<typeof import('@/lib/imposition-toolkit/fit/divinity-pens') | null>(null);
+  useEffect(() => { import('@/lib/imposition-toolkit/fit/divinity-pens').then(setGeo).catch(() => setGeo(null)); }, []);
+  const jig = (s.jig ?? {}) as Record<string, number>;
+  const spec = geo ? { ...geo.PEN_JIG_DEFAULTS, ...jig } : null;
+  const problems = geo && spec ? geo.penJigProblems(spec) : [];
+  const pens = geo && spec ? geo.penZones(spec).length : 52;
+  const img = s.image as { name?: string; bytes?: Uint8Array } | null | undefined;
+  const hasContent = !!(String(s.text ?? '').trim() || img?.bytes);
+  // Self-arm: this tool builds from its own text and logo, not a working file.
+  const armed = useRef(false);
+  useEffect(() => {
+    if (armed.current || sourceBytes || !hasContent) return;
+    armed.current = true;
+    import('pdf-lib').then(async ({ PDFDocument }) => {
+      const d = await PDFDocument.create(); d.addPage([330 * 72 / 25.4, 425 * 72 / 25.4]);
+      onLoadSource?.(new Uint8Array(await d.save()), 'divinity-pens');
+    }).catch(() => { armed.current = false; });
+  }, [sourceBytes, hasContent, onLoadSource]);
+  const pickLogo = () => {
+    const inp = document.createElement('input');
+    inp.type = 'file'; inp.accept = 'image/png,image/jpeg,application/pdf';
+    inp.onchange = async () => {
+      const f = inp.files?.[0]; if (!f) return;
+      up({ image: { name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) } });
+    };
+    inp.click();
+  };
+  const setJig = (k: string, v: number) => up({ jig: { ...jig, [k]: v } });
+  const hex = /^#[0-9a-f]{6}$/i.test(String(s.color ?? '')) ? String(s.color) : '#ffffff';
+  const lineCount = String(s.text ?? '').split('\n').map((l) => l.trim()).filter(Boolean).length;
+  return (
+    <>
+      <div className="pe-note" style={{ marginBottom: 12 }}>
+        The pen jig on the flatbed, 1:1: <b>{spec ? `${spec.jigWMm} × ${spec.jigLMm} mm` : '330 × 425 mm'}</b>, {pens} pens in two columns pointing at each other. Every pen&apos;s long barrel gets the same text and logo, in the color you pick, with a <b>W1</b> white under-base beneath it. Column B is turned 180° so it reads the same way along the pen.
+      </div>
+      <Section label="// TEXT" help="One line prints on every pen. Tick 'one line per pen' to give each pen its own: lines go to A1…A26 down column A, then B1…B26; a short list repeats.">
+        <textarea className="pe-input" rows={s.perPen ? 6 : 2} value={s.text ?? ''} onChange={(e) => up({ text: e.target.value })}
+          placeholder={s.perPen ? 'Ann\nBob\nCarla' : 'DIVINITY COMICS'} style={{ width: '100%', resize: 'vertical', fontFamily: 'inherit' }} />
+        <Check icon="list" label="One line per pen" sub={s.perPen ? `${lineCount} line${lineCount === 1 ? '' : 's'} for ${pens} pens` : 'Off: the first line prints on every pen'}
+          checked={!!s.perPen} onChange={(v) => up({ perPen: v })} />
+        <div className="pe-row" style={{ gap: 8, alignItems: 'center', marginTop: 8 }}>
+          <span className="pe-label-sm" style={{ width: 60 }}>Font</span>
+          <select className="pe-select" value={s.font ?? 'Helvetica-Bold'} onChange={(e) => up({ font: e.target.value })} style={{ flex: 1 }}>
+            <option value="Helvetica-Bold">Helvetica Bold</option>
+            <option value="Helvetica">Helvetica</option>
+            <option value="Times-Bold">Times Bold</option>
+            <option value="Times-Roman">Times</option>
+            <option value="Courier-Bold">Courier Bold</option>
+          </select>
+        </div>
+        <div className="pe-row" style={{ gap: 8, alignItems: 'center', marginTop: 8 }}>
+          <span className="pe-label-sm" style={{ width: 60 }}>Color</span>
+          <input type="color" value={hex} onChange={(e) => up({ color: e.target.value })} style={{ width: 44, height: 30, padding: 0, border: '1px solid var(--pe-line)', borderRadius: 6, background: 'none' }} aria-label="Text color" />
+          <input className="pe-input" value={s.color ?? '#ffffff'} onChange={(e) => up({ color: e.target.value })} style={{ width: 100 }} />
+          <span className="pe-row" style={{ gap: 4 }}>
+            {['#ffffff', '#000000', '#ff4f1f', '#ffd400', '#00b4e6', '#e6007e'].map((c) => (
+              <button key={c} className="pe-chipbtn" title={c} onClick={() => up({ color: c })}
+                style={{ width: 18, height: 18, padding: 0, borderRadius: 9, background: c, border: '1px solid var(--pe-line)' }} aria-label={`Use ${c}`} />
+            ))}
+          </span>
+        </div>
+        <div className="pe-row" style={{ gap: 8, alignItems: 'center', marginTop: 8 }}>
+          <span className="pe-label-sm" style={{ width: 60 }}>Size</span>
+          <select className="pe-select" value={s.sizePt ? 'pt' : 'auto'} onChange={(e) => up({ sizePt: e.target.value === 'auto' ? 0 : 14 })} style={{ width: 130 }}>
+            <option value="auto">Fit the zone</option>
+            <option value="pt">Fixed</option>
+          </select>
+          {s.sizePt ? <><input className="pe-input" type="number" min={4} max={40} step={0.5} value={s.sizePt} onChange={(e) => up({ sizePt: Math.max(4, Number(e.target.value) || 14) })} style={{ width: 70 }} /><span className="pe-label-sm">pt</span></> : null}
+        </div>
+      </Section>
+      <Section label="// LOGO" help="PNG, JPEG or a one-page PDF. A PNG's transparency shapes the white under-base; an opaque logo gets white under its whole box.">
+        {img?.bytes
+          ? <div className="pe-row" style={{ gap: 8, alignItems: 'center' }}><span className="pe-note" style={{ margin: 0, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>✓ {img.name}</span><button className="pe-chipbtn" onClick={pickLogo}>Replace</button><button className="pe-chipbtn" onClick={() => up({ image: null })}>Remove</button></div>
+          : <button className="pe-btn" onClick={pickLogo}>Upload logo…</button>}
+        {img?.bytes && (
+          <>
+            <div className="pe-row" style={{ gap: 8, alignItems: 'center', marginTop: 8 }}>
+              <span className="pe-label-sm" style={{ width: 60 }}>Place</span>
+              <select className="pe-select" value={s.imagePos ?? 'left'} onChange={(e) => up({ imagePos: e.target.value })} style={{ width: 170 }}>
+                <option value="left">Before the text</option>
+                <option value="right">After the text</option>
+                <option value="only">Logo only, no text</option>
+              </select>
+            </div>
+            <div className="pe-row" style={{ gap: 8, alignItems: 'center', marginTop: 8 }}>
+              <span className="pe-label-sm" style={{ width: 60 }}>Width</span>
+              <input type="range" min={10} max={90} value={Math.round((s.imageFrac ?? 0.3) * 100)} onChange={(e) => up({ imageFrac: Number(e.target.value) / 100 })} style={{ flex: 1 }} />
+              <span className="pe-note" style={{ margin: 0, width: 80 }}>{Math.round((s.imageFrac ?? 0.3) * 100)}% of zone</span>
+            </div>
+          </>
+        )}
+      </Section>
+      <Section label="// LAYOUT" help="Which way the text reads along the pen, and where it sits in the zone when it does not fill it.">
+        <div className="pe-row" style={{ gap: 8, alignItems: 'center' }}>
+          <span className="pe-label-sm" style={{ width: 60 }}>Reads</span>
+          <select className="pe-select" value={s.readToward ?? 'tip'} onChange={(e) => up({ readToward: e.target.value })} style={{ width: 170 }}>
+            <option value="tip">Clip → tip</option>
+            <option value="clip">Tip → clip</option>
+          </select>
+          <span className="pe-label-sm">Align</span>
+          <select className="pe-select" value={s.align ?? 'center'} onChange={(e) => up({ align: e.target.value })} style={{ width: 110 }}>
+            <option value="center">Center</option>
+            <option value="left">Clip end</option>
+            <option value="right">Tip end</option>
+          </select>
+        </div>
+        <Check icon="droplet" label="White under-base (W1)" sub="The same glyphs and logo in spot W1 beneath the color, so it reads on a dark barrel" checked={s.whiteUnder !== false} onChange={(v) => up({ whiteUnder: v })} />
+        <Check icon="grid" label="Test grid" sub="Outline every zone and pen axis with its row number — print it on the jig (or a sheet laid on it) and read where the outlines land against the barrels" checked={!!s.testGrid} onChange={(v) => up({ testGrid: v })} />
+      </Section>
+      <Section label="// JIG" help="Measured off the photos against a steel rule, so each figure is ±1 mm. Hone with the test grid: an outline that lands 1 mm toward the stylus on every pen means the zone start is 1 mm short, so add it here. Blank fields use the measured defaults.">
+        {PEN_JIG_FIELDS.map((f) => (
+          <div key={f.k} className="pe-row" style={{ gap: 8, alignItems: 'center', marginBottom: 6 }} title={f.help}>
+            <span className="pe-label-sm" style={{ flex: 1 }}>{f.label}</span>
+            <input className="pe-input" type="number" step={f.k === 'rows' || f.k === 'rowsPerHalf' ? 1 : 0.5}
+              value={jig[f.k] ?? ''} placeholder={geo ? String(geo.PEN_JIG_DEFAULTS[f.k]) : ''}
+              onChange={(e) => { const v = e.target.value; const next = { ...jig }; if (v === '') delete next[f.k]; else next[f.k] = Number(v); up({ jig: next }); }}
+              style={{ width: 84 }} />
+            <span className="pe-label-sm" style={{ width: 24 }}>{f.k === 'rows' || f.k === 'rowsPerHalf' ? '' : 'mm'}</span>
+          </div>
+        ))}
+        <div className="pe-row" style={{ gap: 8, alignItems: 'center', marginBottom: 6 }}>
+          <span className="pe-label-sm" style={{ flex: 1 }}>Columns</span>
+          <select className="pe-select" value={jig.cols ?? 2} onChange={(e) => setJig('cols', Number(e.target.value))} style={{ width: 84 }}>
+            <option value={2}>2</option><option value={1}>1</option>
+          </select>
+          <span style={{ width: 24 }} />
+        </div>
+        {Object.keys(jig).length > 0 && <button className="pe-chipbtn" onClick={() => up({ jig: {} })}><Ic name="undo" size={12} /> Back to the measured figures</button>}
+        {problems.length > 0 && <div className="pe-gang-warn" style={{ marginTop: 8 }}>{problems.map((m) => <div key={m}>⚠ {m}</div>)}</div>}
+        <div style={{ marginTop: 10 }}>
+          <Check icon="resize" label="Place the jig on a bed" sub="Page = the bed; the jig sits at the offset from its top-left corner" checked={!!s.bed} onChange={(v) => up({ bed: v ? { wMm: 600, hMm: 450, jigXMm: 0, jigYMm: 0 } : null })} />
+          {s.bed && (
+            <div className="pe-grid2" style={{ marginTop: 6 }}>
+              {([['wMm', 'Bed width'], ['hMm', 'Bed height'], ['jigXMm', 'Jig X'], ['jigYMm', 'Jig Y']] as const).map(([k, label]) => (
+                <div key={k} className="pe-field-col"><span className="pe-label-sm">{label} (mm)</span>
+                  <input className="pe-input" type="number" step={0.5} value={(s.bed as Record<string, number>)[k] ?? 0} onChange={(e) => up({ bed: { ...(s.bed as Record<string, number>), [k]: Number(e.target.value) || 0 } })} /></div>
+              ))}
+            </div>
+          )}
+        </div>
+      </Section>
+    </>
+  );
+}
+
 function MediaFixPanel({ s, up, sourceBytes, pageSizes = [], pageCount = 0 }: PanelProps) {
   const mw = s.mediaWIn ?? 11, mh = s.mediaHIn ?? 17;
   /* The file's RAW boxes. A tool that places a page has to agree with the viewer
@@ -3564,6 +3726,7 @@ export function StepPanelBody(props: PanelProps & { type: StepType }) {
   if (type === 'pdfrepair') return <PdfRepairPanel {...props} />;
   if (type === 'mediafix') return <MediaFixPanel {...props} />;
   if (type === 'flatten') return <FlattenPanel {...props} />;
+  if (type === 'divinitypens') return <DivinityPensPanel {...props} />;
   if (type === 'divinitycards') return <DivinityCardsPanel {...props} />;
   if (type === 'a4bizcards') return <BusinessCardsPanel {...props} />;
   if (type === 'raisedmetal') return <RaisedMetalPanel {...props} />;

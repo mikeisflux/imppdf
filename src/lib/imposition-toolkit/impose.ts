@@ -3370,9 +3370,9 @@ export async function addDimensions(bytes: Uint8Array): Promise<Uint8Array> {
 // name is what a RIP or digital cutter reads) with a DeviceRGB alternate for
 // on-screen preview, wires it into the page's resources, and returns the
 // resource key to reference in the content stream. Cached per document.
-type SepCache = Map<string, import('pdf-lib').PDFRef>;
+export type SepCache = Map<string, import('pdf-lib').PDFRef>;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-function ensureSeparation(PL: any, doc: any, page: any, spotName: string, preview: { r: number; g: number; b: number }, cache: SepCache): string {
+export function ensureSeparation(PL: any, doc: any, page: any, spotName: string, preview: { r: number; g: number; b: number }, cache: SepCache): string {
   const { PDFName, PDFDict } = PL;
   const ctx = doc.context;
   let csRef = cache.get(spotName);
@@ -3394,7 +3394,7 @@ function ensureSeparation(PL: any, doc: any, page: any, spotName: string, previe
 // Append (or prepend) a raw content stream to a page without disturbing the
 // existing content — used to lay spot-color separations behind or in front.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-function addContentStream(PL: any, ctx: any, page: any, str: string, prepend: boolean): void {
+export function addContentStream(PL: any, ctx: any, page: any, str: string, prepend: boolean): void {
   const { PDFName, PDFArray } = PL;
   const streamRef = ctx.register(ctx.stream(str));
   page.node.normalize();
@@ -4315,11 +4315,13 @@ async function drawDivinitySpotPlate(
       return new Uint8Array(await new Response(st).arrayBuffer());
     } catch { return null; }
   };
-  const csName = ensureSeparation(PL, out, pg, spot, preview, cache);
+  ensureSeparation(PL, out, pg, spot, preview, cache);
   const packed = await deflate(plane);
+  // /ColorSpace is the Separation array by REF, not the resource name: a name
+  // is only defined for inline images, and pdf.js rejects it on an XObject.
   const dict: Record<string, unknown> = {
     Type: 'XObject', Subtype: 'Image', Width: W, Height: H,
-    BitsPerComponent: 8, ColorSpace: PDFName.of(csName),
+    BitsPerComponent: 8, ColorSpace: cache.get(spot),
   };
   if (packed) dict.Filter = 'FlateDecode';
   const ref = ctx.register(PDFRawStream.of(ctx.obj(dict), packed ?? plane));
