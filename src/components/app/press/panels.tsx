@@ -2921,7 +2921,7 @@ function DivinityPensTiffExport({ s, up, hasContent }: { s: StepSettings; up: (p
         color: s.color ?? '#ffffff', sizePt: s.sizePt ?? 0,
         image: img?.bytes ? { bytes: img.bytes, name: img.name } : null,
         imagePos: s.imagePos ?? 'left', imageFrac: s.imageFrac ?? 0.3,
-        readToward: s.readToward ?? 'tip', align: s.align ?? 'center',
+        readToward: s.readToward ?? 'tip', align: s.align ?? 'center', turnB: s.turnB !== false,
         whiteUnder: s.whiteUnder !== false, varnish: s.varnish !== false, testGrid: !!s.testGrid,
         bed: s.bed ?? null, dpi, chokePx: s.chokePx ?? 2,
       });
@@ -3060,6 +3060,8 @@ function DivinityPensPanel(p: PanelProps) {
             <option value="right">Tip end</option>
           </select>
         </div>
+        <Check icon="rotate" label="Turn column B 180°" sub="Column B's pens point the other way (stylus at the right edge). Turned, every pen reads the same way along itself; it looks upside down on the sheet but not on the pen. Untick to lay all the text the same way on the sheet."
+          checked={s.turnB !== false} onChange={(v) => up({ turnB: v })} />
         <Check icon="droplet" label="White under-base (W1)" sub="The same glyphs and logo in spot W1 beneath the color, so it reads on a dark barrel" checked={s.whiteUnder !== false} onChange={(v) => up({ whiteUnder: v })} />
         <Check icon="grid" label="Test grid" sub="Outline every zone and pen axis with its row number — print it on the jig (or a sheet laid on it) and read where the outlines land against the barrels" checked={!!s.testGrid} onChange={(v) => up({ testGrid: v })} />
       </Section>

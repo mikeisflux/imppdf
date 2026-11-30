@@ -712,7 +712,7 @@ export async function runPipeline(bytes: Uint8Array, steps: WorkflowStep[], forE
           color: s.color ?? '#ffffff', sizePt: s.sizePt ?? 0,
           image: img?.bytes ? { bytes: img.bytes, name: img.name } : null,
           imagePos: s.imagePos ?? 'left', imageFrac: s.imageFrac ?? 0.3,
-          readToward: s.readToward ?? 'tip', align: s.align ?? 'center',
+          readToward: s.readToward ?? 'tip', align: s.align ?? 'center', turnB: s.turnB !== false,
           whiteUnder: s.whiteUnder !== false, testGrid: !!s.testGrid,
           bed: s.bed ?? null,
         })).bytes;

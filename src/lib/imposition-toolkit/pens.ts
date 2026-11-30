@@ -37,6 +37,10 @@ export interface DivinityPensOptions {
   imageFrac?: number;
   /** Which way the text reads along the pen (default toward the tip). */
   readToward?: 'tip' | 'clip';
+  /** Column B's pens point the other way; turning their content 180° makes
+   *  every pen read the same way along itself (default ON). Off lays all the
+   *  text the same way on the sheet instead. */
+  turnB?: boolean;
   /** Content alignment within the zone when it does not fill it. */
   align?: 'left' | 'center' | 'right';
   /** W1 under-base under every mark (default ON). */
@@ -117,7 +121,7 @@ export async function imposeDivinityPens(opts: DivinityPensOptions): Promise<Pen
   const w1 = whiteUnder ? ensureSeparation(PL, doc, page, 'W1', { r: 1, g: 1, b: 1 }, sep) : null;
 
   // Logo, embedded once.
-  let logo: { ref: unknown; name: string; w: number; h: number; aspect: number } | null = null;
+  let logo: { ref: unknown; name: string; w: number; h: number; aspect: number; form: boolean } | null = null;
   let logoAlpha: { name: string; w: number; h: number } | null = null;
   if (opts.image?.bytes?.length) {
     const b = opts.image!.bytes;
@@ -134,7 +138,7 @@ export async function imposeDivinityPens(opts: DivinityPensOptions): Promise<Pen
       let xo = res.lookupMaybe(PDFName.of('XObject'), PDFDict);
       if (!xo) { xo = ctx.obj({}); res.set(PDFName.of('XObject'), xo); }
       xo.set(PDFName.of(name), emb.ref);
-      logo = { ref: emb.ref, name, w: emb.width, h: emb.height, aspect: emb.width / emb.height };
+      logo = { ref: emb.ref, name, w: emb.width, h: emb.height, aspect: emb.width / emb.height, form: !(isPng || isJpg) };
       if (w1 && (isPng || isJpg)) {
         const ap = isPng ? await alphaPlane(b, 'image/png') : null;
         if (ap && ap.any) {
@@ -205,7 +209,7 @@ export async function imposeDivinityPens(opts: DivinityPensOptions): Promise<Pen
     // The pen frame → jig: column A runs +X from z.x; column B runs −X from
     // z.x + z.w (its stylus is on the right). A 180° turn about the zone's
     // center does both the direction and the upside-down.
-    const turned = z.flip !== (readToward === 'clip');
+    const turned = (z.flip && opts.turnB !== false) !== (readToward === 'clip');
     const cx = z.x + z.w / 2, cy = z.axisY;
     // Matrix mapping pen-frame mm (u along the pen from the zone's stylus
     // end, v up from the axis) to page pt.
@@ -229,11 +233,17 @@ export async function imposeDivinityPens(opts: DivinityPensOptions): Promise<Pen
         // Image box: in pen frame from (it.x, -logoH/2) to (it.x+w, +logoH/2).
         const [x0, y0] = place(it.x, -logoH / 2);
         const wPt = it.w * MM, hPt = logoH * MM;
-        const cm = `${F(sgn * wPt)} 0 0 ${F(sgn * hPt)} ${F(x0)} ${F(y0)} cm`;
+        // An IMAGE XObject is a unit square, so the matrix is its size; a PDF
+        // page is a FORM XObject drawn at its own point size, so the matrix
+        // is the scale onto the box. Drawing a form with the image matrix
+        // blew a vector logo up by its width in points — hundreds of times —
+        // across the whole jig.
+        const unit = `${F(sgn * wPt)} 0 0 ${F(sgn * hPt)} ${F(x0)} ${F(y0)} cm`;
+        const cm = logo!.form ? `${F(sgn * wPt / logo!.w)} 0 0 ${F(sgn * hPt / logo!.h)} ${F(x0)} ${F(y0)} cm` : unit;
         over += `q ${cm} /${logo!.name} Do Q\n`;
         if (w1) {
-          if (logoAlpha) under += `q ${cm} /${logoAlpha.name} Do Q\n`;
-          else under += `q /${w1} cs 1 scn ${cm} 0 0 1 1 re f Q\n`;
+          if (logoAlpha) under += `q ${unit} /${logoAlpha.name} Do Q\n`;
+          else under += `q /${w1} cs 1 scn ${unit} 0 0 1 1 re f Q\n`;
         }
       }
     }

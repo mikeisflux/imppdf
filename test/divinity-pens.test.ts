@@ -79,6 +79,16 @@ test('imposeDivinityPens: a logo is embedded once and drawn in every zone, with 
   const t = await contentOf(r.bytes);
   assert.equal((t.match(/\/Logo Do/g) ?? []).length, 50);
   assert.equal((t.match(/ re f Q/g) ?? []).length, 50, 'W1 box under every opaque logo');
+  // A PDF logo is a FORM XObject at its own point size (100 x 50 here), so its
+  // matrix is the SCALE onto the box, never the box size: logo-only at 90% of
+  // a 70 mm zone and 7 mm tall → 14 mm wide (2:1), i.e. 14 mm / 100 pt.
+  const forms = Array.from(t.matchAll(/([-\d.]+) 0 0 ([-\d.]+) [-\d.]+ [-\d.]+ cm \/Logo Do/g)).map((m) => [Math.abs(+m[1]!), Math.abs(+m[2]!)]);
+  assert.equal(forms.length, 50);
+  const boxW = (7 * 2) * 72 / 25.4, boxH = 7 * 72 / 25.4;
+  for (const [sx, sy] of forms) {
+    assert.ok(Math.abs(sx * 100 - boxW) < 0.05, `form scaled to the box: ${sx * 100} pt wide`);
+    assert.ok(Math.abs(sy * 50 - boxH) < 0.05, `form scaled to the box: ${sy * 50} pt tall`);
+  }
   assert.ok(t.includes('A1') || true);
   const doc = await PDFDocument.load(r.bytes);
   const xo = doc.getPage(0).node.Resources()!.lookup(doc.context.obj('XObject') as never) ;
@@ -108,4 +118,11 @@ test('pensPlanesFromRgba: W1/V1 mirror the alpha, inverted; W1 choked, V1 not; e
   // No choke, no varnish.
   const plain = pensPlanesFromRgba(rgba, w, h, { chokePx: 0, varnish: false }).buf;
   assert.deepEqual(Array.from(plain.subarray((10 * w + 10) * 6 + 3, (10 * w + 10) * 6 + 6)), [255, 0, 255]);
+});
+
+test('imposeDivinityPens: turnB off lays every pen upright on the sheet', async () => {
+  const r = await imposeDivinityPens({ text: 'X', whiteUnder: false, turnB: false });
+  const t = await contentOf(r.bytes);
+  assert.equal((t.match(/1\.000 0 0 1\.000 [-\d.]+ [-\d.]+ Tm/g) ?? []).length, 50);
+  assert.equal((t.match(/-1\.000 0 0 -1\.000 [-\d.]+ [-\d.]+ Tm/g) ?? []).length, 0);
 });
