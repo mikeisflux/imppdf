@@ -16,24 +16,26 @@ async function contentOf(bytes: Uint8Array) {
   return t;
 }
 
-test('pen jig: 26 rows at 16 mm from 12.5, two mirrored columns, everything on the jig', () => {
+test('pen jig: 50 pens — 25 rows (12 + 13) at 16.3 mm from 17, two mirrored columns, everything on the jig', () => {
   const z = penZones();
-  assert.equal(z.length, 52);
+  assert.equal(z.length, 50);
   assert.deepEqual(penJigProblems(PEN_JIG_DEFAULTS), []);
-  const a1 = z[0]!, a26 = z[25]!, b1 = z[26]!;
-  assert.equal(a1.id, 'A1'); assert.equal(b1.id, 'B1');
-  assert.equal(a1.axisY, 12.5);
-  assert.equal(a26.axisY, 12.5 + 25 * 16);                    // 412.5, 12.5 from the far edge
-  assert.equal(rowCenterMm(PEN_JIG_DEFAULTS, 13), 12.5 + 13 * 16); // pitch runs straight through the seam
+  const a1 = z[0]!, a25 = z[24]!, b1 = z[25]!;
+  assert.equal(a1.id, 'A1'); assert.equal(a25.id, 'A25'); assert.equal(b1.id, 'B1');
+  assert.equal(a1.axisY, 17);
+  assert.ok(Math.abs(a25.axisY - (17 + 24 * 16.3)) < 1e-9);          // 408.2, ~17 from the far edge
+  assert.ok(Math.abs(rowCenterMm(PEN_JIG_DEFAULTS, 12) - (17 + 12 * 16.3)) < 1e-9); // row 13 (first of the second half): pitch runs through the seam
+  // Row 12 sits in the first quadrant (seam ~206 mm), row 13 in the second.
+  assert.ok(rowCenterMm(PEN_JIG_DEFAULTS, 11) < 206 && rowCenterMm(PEN_JIG_DEFAULTS, 12) > 206);
   // Column A zone from the stylus: 12 + 36 = 48 → 118; column B mirrored: 330 − 118 = 212 → 282.
   assert.deepEqual([a1.x, a1.x + a1.w], [48, 118]);
   assert.deepEqual([b1.x, b1.x + b1.w], [212, 282]);
   assert.equal(a1.flip, false); assert.equal(b1.flip, true);
-  assert.equal(a1.h, 7); assert.equal(a1.y, 9);
+  assert.equal(a1.h, 7); assert.equal(a1.y, 13.5);
   // A half gap at the seam shifts the second half only.
   const g = penZones({ ...PEN_JIG_DEFAULTS, halfGapMm: 5 });
-  assert.equal(g[12]!.axisY, 12.5 + 12 * 16);
-  assert.equal(g[13]!.axisY, 12.5 + 13 * 16 + 5);
+  assert.ok(Math.abs(g[11]!.axisY - (17 + 11 * 16.3)) < 1e-9);
+  assert.ok(Math.abs(g[12]!.axisY - (17 + 12 * 16.3 + 5)) < 1e-9);
   // Problems are named.
   assert.ok(penJigProblems({ ...PEN_JIG_DEFAULTS, zoneLenMm: 130 })[0]!.includes('overlap'));
   assert.ok(penJigProblems({ ...PEN_JIG_DEFAULTS, rows: 30 })[0]!.includes('runs off'));
@@ -47,23 +49,23 @@ test('penLines: one text for all, or one line per pen repeating', () => {
 
 test('imposeDivinityPens: a jig-sized page, text in every zone twice (W1 under, color over), column B turned', async () => {
   const r = await imposeDivinityPens({ text: 'DIVINITY', color: '#ff4f1f', font: 'Helvetica-Bold' });
-  assert.equal(r.pens, 52);
+  assert.equal(r.pens, 50);
   assert.deepEqual(r.problems, []);
   const doc = await PDFDocument.load(r.bytes);
   const { width, height } = doc.getPage(0).getSize();
   assert.ok(Math.abs(width - 330 * 72 / 25.4) < 0.01 && Math.abs(height - 425 * 72 / 25.4) < 0.01);
   const t = await contentOf(r.bytes);
   const tj = (t.match(/ Tj/g) ?? []).length;
-  assert.equal(tj, 104, 'each of 52 pens drawn in W1 and in color');
+  assert.equal(tj, 100, 'each of 50 pens drawn in W1 and in color');
   assert.ok(t.includes('/SpotW1 cs 1 scn'), 'W1 separation used for the under-base');
   assert.ok(t.includes('1.000 0.310 0.122 rg'), 'the chosen color');
   // Column A text matrices are upright (1 0 0 1), column B turned (-1 0 0 -1).
-  assert.equal((t.match(/1\.000 0 0 1\.000 [-\d.]+ [-\d.]+ Tm/g) ?? []).length, 52);
-  assert.equal((t.match(/-1\.000 0 0 -1\.000 [-\d.]+ [-\d.]+ Tm/g) ?? []).length, 52);
+  assert.equal((t.match(/1\.000 0 0 1\.000 [-\d.]+ [-\d.]+ Tm/g) ?? []).length, 50);   // 25 pens × (W1 + color)
+  assert.equal((t.match(/-1\.000 0 0 -1\.000 [-\d.]+ [-\d.]+ Tm/g) ?? []).length, 50);   // 25 pens × (W1 + color)
   // Without W1: half the draws, no separation.
   const plain = await imposeDivinityPens({ text: 'X', whiteUnder: false });
   const tp = await contentOf(plain.bytes);
-  assert.equal((tp.match(/ Tj/g) ?? []).length, 52);
+  assert.equal((tp.match(/ Tj/g) ?? []).length, 50);
   assert.ok(!tp.includes('SpotW1'));
 });
 
@@ -73,10 +75,10 @@ test('imposeDivinityPens: a logo is embedded once and drawn in every zone, with 
   const p = lg.addPage([100, 50]); p.drawRectangle({ x: 0, y: 0, width: 100, height: 50 });
   const logo = await lg.save();
   const r = await imposeDivinityPens({ text: '', image: { bytes: logo }, imagePos: 'only', testGrid: true });
-  assert.equal(r.pens, 52);
+  assert.equal(r.pens, 50);
   const t = await contentOf(r.bytes);
-  assert.equal((t.match(/\/Logo Do/g) ?? []).length, 52);
-  assert.equal((t.match(/ re f Q/g) ?? []).length, 52, 'W1 box under every opaque logo');
+  assert.equal((t.match(/\/Logo Do/g) ?? []).length, 50);
+  assert.equal((t.match(/ re f Q/g) ?? []).length, 50, 'W1 box under every opaque logo');
   assert.ok(t.includes('A1') || true);
   const doc = await PDFDocument.load(r.bytes);
   const xo = doc.getPage(0).node.Resources()!.lookup(doc.context.obj('XObject') as never) ;

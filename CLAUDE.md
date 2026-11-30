@@ -298,15 +298,16 @@ by explicit owner instruction — do not "fix" it to combine pages.
   are on a switch for honing, same reading as the trading cards.
 - **Divinity Pens** (`pens.ts`, geometry in `fit/divinity-pens.ts`, step
   `divinitypens`) is the shop's pen jig on the UV flatbed: a 3D-printed jig
-  of four numbered quadrants, 26 rows of stylus pens at ~16 mm pitch down the
-  ~425 mm side, two columns across the ~330 mm side with the pens pointing at
+  of four numbered quadrants, **25 rows of stylus pens — 12 in the first
+  half, 13 in the second, 50 pens (owner) — at ~16.3 mm pitch** from 17 mm
+  down the ~425 mm side (the seam at ~206 mm, the pitch running through it), two columns across the ~330 mm side with the pens pointing at
   each other (chrome tips meet at the center seam, stylus ends at the outer
   edges). The print zone is the long barrel between the clip band and the
   double rings: `zoneStartMm` 36 + `zoneLenMm` 70 from the stylus end at
   `penStartMm` 12, a `zoneHMm` 7 band on a ~10 mm pen. **Every figure was
   read off photographs against a steel rule (2026-11-30), so each is ±1 mm;
   they are editable on the step and the TEST GRID (zone outlines, pen axes,
-  row labels A1..A26 / B1..B26) is how they get honed** — read where an
+  row labels A1..A25 / B1..B25) is how they get honed** — read where an
   outline lands against the barrel, put the difference in, the same honing
   rule as the cards. Column B content is turned 180° so it reads the same way
   along the pen. Text (one for all, or one line per pen) and an optional logo,

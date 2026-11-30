@@ -2959,7 +2959,7 @@ function DivinityPensPanel(p: PanelProps) {
   const jig = (s.jig ?? {}) as Record<string, number>;
   const spec = geo ? { ...geo.PEN_JIG_DEFAULTS, ...jig } : null;
   const problems = geo && spec ? geo.penJigProblems(spec) : [];
-  const pens = geo && spec ? geo.penZones(spec).length : 52;
+  const pens = geo && spec ? geo.penZones(spec).length : 50;
   const img = s.image as { name?: string; bytes?: Uint8Array } | null | undefined;
   const hasContent = !!(String(s.text ?? '').trim() || img?.bytes);
   // Self-arm: this tool builds from its own text and logo, not a working file.
@@ -2989,7 +2989,7 @@ function DivinityPensPanel(p: PanelProps) {
       <div className="pe-note" style={{ marginBottom: 12 }}>
         The pen jig on the flatbed, 1:1: <b>{spec ? `${spec.jigWMm} × ${spec.jigLMm} mm` : '330 × 425 mm'}</b>, {pens} pens in two columns pointing at each other. Every pen&apos;s long barrel gets the same text and logo, in the color you pick, with a <b>W1</b> white under-base beneath it. Column B is turned 180° so it reads the same way along the pen.
       </div>
-      <Section label="// TEXT" help="One line prints on every pen. Tick 'one line per pen' to give each pen its own: lines go to A1…A26 down column A, then B1…B26; a short list repeats.">
+      <Section label="// TEXT" help="One line prints on every pen. Tick 'one line per pen' to give each pen its own: lines go to A1…A25 down column A, then B1…B25; a short list repeats.">
         <textarea className="pe-input" rows={s.perPen ? 6 : 2} value={s.text ?? ''} onChange={(e) => up({ text: e.target.value })}
           placeholder={s.perPen ? 'Ann\nBob\nCarla' : 'DIVINITY COMICS'} style={{ width: '100%', resize: 'vertical', fontFamily: 'inherit' }} />
         <Check icon="list" label="One line per pen" sub={s.perPen ? `${lineCount} line${lineCount === 1 ? '' : 's'} for ${pens} pens` : 'Off: the first line prints on every pen'}

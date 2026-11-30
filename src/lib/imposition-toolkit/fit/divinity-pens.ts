@@ -1,9 +1,13 @@
 /* Divinity Pens — the shop's pen jig for the UV flatbed.
  *
  * Read off the owner's photos (2026-11-30): a white 3D-printed jig in four
- * numbered quadrants holding soft-touch stylus pens in channels. 13 rows per
- * half, 26 rows end to end at ~16 mm pitch along the jig's long side (~425
- * mm); TWO columns across the short side (~330 mm), the pens of the two
+ * numbered quadrants holding soft-touch stylus pens in channels. The seam
+ * between the halves sits at ~206 mm of the ~425 mm length, so the halves are
+ * UNEQUAL: 12 rows in the first ("1") quadrant, 13 in the second ("2") — 25
+ * rows end to end, 50 pens (owner: "there are only 50 pens not 52"). The
+ * pitch reads 16.2–16.4 mm in both halves and runs straight through the
+ * seam (the two rows either side of it are ~17 mm apart). TWO columns across
+ * the short side (~330 mm), the pens of the two
  * columns pointing at each other so their chrome tips meet at the center
  * seam and the stylus ends sit at the jig's outer edges. The pen is ~140 mm
  * long: black stylus nib, chrome ring, a short rubber section, the chrome
@@ -39,7 +43,7 @@ export interface PenJigSpec {
 
 export const PEN_JIG_DEFAULTS: PenJigSpec = {
   jigWMm: 330, jigLMm: 425,
-  rows: 26, pitchMm: 16, firstRowMm: 12.5, halfGapMm: 0, rowsPerHalf: 13,
+  rows: 25, pitchMm: 16.3, firstRowMm: 17, halfGapMm: 0, rowsPerHalf: 12,
   penStartMm: 12, zoneStartMm: 36, zoneLenMm: 70, zoneHMm: 7,
   cols: 2,
 };
@@ -47,7 +51,7 @@ export const PEN_JIG_DEFAULTS: PenJigSpec = {
 /** One pen's print zone, in jig mm. `flip` = the pen points the other way
  *  (column B), so content is turned 180° to read the same way along the pen. */
 export interface PenZone {
-  id: string;            // A1..A26, B1..B26
+  id: string;            // A1..A25, B1..B25
   col: 0 | 1;
   row: number;           // 0-based
   x: number; y: number;  // zone top-left

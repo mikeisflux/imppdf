@@ -22,7 +22,7 @@ export interface PenArt { bytes: Uint8Array; name?: string; }
 export interface DivinityPensOptions {
   jig?: Partial<PenJigSpec>;
   /** One line for every pen, or (with `perPen`) one line per pen in the order
-   *  A1..A26 then B1..B26; a short list repeats. */
+   *  A1..A25 then B1..B25; a short list repeats. */
   text?: string;
   perPen?: boolean;
   font?: PenFont;

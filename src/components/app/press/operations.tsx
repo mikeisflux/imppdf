@@ -179,7 +179,7 @@ export const OP_GROUPS: OpGroup[] = [
   { label: '// PACKAGING', ops: [
     { id: 'boxcarton', label: 'Box / Carton', icon: 'cuttermarks', tip: 'Folding-carton die flat positioned for die-cutting.' },
     { id: 'presfolder', label: 'Presentation Folder', icon: 'folder', tip: 'Presentation folder die flat with pocket and glue tabs.' },
-    { id: 'divinitypens', label: 'Divinity Pens', icon: 'penIc', tip: 'The pen jig on the UV flatbed: 26 rows × 2 columns of stylus pens. Type the text (one for all, or one line per pen), pick its color and font, add a logo, and every pen’s print zone is filled with a W1 white under-base beneath it. A test grid prints the zone outlines for honing the jig figures.' },
+    { id: 'divinitypens', label: 'Divinity Pens', icon: 'penIc', tip: 'The pen jig on the UV flatbed: 25 rows × 2 columns of stylus pens, 50 in all. Type the text (one for all, or one line per pen), pick its color and font, add a logo, and every pen’s print zone is filled with a W1 white under-base beneath it. A test grid prints the zone outlines for honing the jig figures.' },
     { id: 'divinitybox', label: 'Divinity Box', icon: 'divinityBoxIc', tip: 'The 300×575 mm box flat: upload art for panels A–D, with a white under-base (W1) and optional varnish (V1) spot layer for printing on black stock.' },
   ] },
   { label: '// ADVANCED', ops: [
