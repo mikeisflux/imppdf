@@ -2912,6 +2912,21 @@ function DivinityStickersPanel({ s, up, sourceBytes, pageSizes = [], pageCount =
   const sz = pageSizes[page - 1];
   const mmOf = (px: number) => r && sz ? (px / r.w) * (sz.wPt / 72 * 25.4) : 0;
   const smallest = r && r.stickers.length ? r.stickers.reduce((a, b) => (a.areaPx < b.areaPx ? a : b)) : null;
+  async function downloadLayers() {
+    if (!sourceBytes) return;
+    setBusy(true); setErr('');
+    try {
+      const { divinityStickersLayers } = await import('@/lib/imposition-toolkit/stickers');
+      const { downloadFile } = await import('@/lib/imposition-toolkit/impose');
+      const { zipStore } = await import('@/lib/imposition-toolkit/zip');
+      const { files } = await divinityStickersLayers(sourceBytes.slice(), {
+        page, dpi: s.tiffDpi ?? 300, chokePx: s.chokePx ?? 3, whiteBg, mirror: s.mirror !== false,
+        maskInk: s.maskInk === 'white' ? 'white' : 'black', baseName: `divinity-stickers${pageCount > 1 ? `-p${page}` : ''}`,
+      });
+      downloadFile(zipStore(files), `divinity-stickers${pageCount > 1 ? `-p${page}` : ''}-layers.zip`, 'application/zip');
+    } catch (e) { setErr(e instanceof Error ? e.message : 'Layer export failed.'); }
+    finally { setBusy(false); }
+  }
   async function download() {
     if (!sourceBytes) return;
     setBusy(true); setErr('');
@@ -2919,7 +2934,7 @@ function DivinityStickersPanel({ s, up, sourceBytes, pageSizes = [], pageCount =
       const { divinityStickersTiff } = await import('@/lib/imposition-toolkit/stickers');
       const { downloadFile } = await import('@/lib/imposition-toolkit/impose');
       const { tiff } = await divinityStickersTiff(sourceBytes.slice(), {
-        page, dpi: s.tiffDpi ?? 300, chokePx: s.chokePx ?? 3, varnish: !!s.varnish, whiteBg,
+        page, dpi: s.tiffDpi ?? 300, chokePx: s.chokePx ?? 3, varnish: s.varnish !== false, whiteBg, mirror: s.mirror !== false,
       });
       downloadFile(tiff, `divinity-stickers${pageCount > 1 ? `-p${page}` : ''}.tif`, 'image/tiff');
     } catch (e) { setErr(e instanceof Error ? e.message : 'TIFF export failed.'); }
@@ -2951,7 +2966,8 @@ function DivinityStickersPanel({ s, up, sourceBytes, pageSizes = [], pageCount =
       </Section>
       <Section label="// PLATES" help="W1 follows each sticker's shape, choked a few pixels inside its edge so a hair of misregistration never shows a white halo. V1 is the sealant over the print, never choked.">
         <Check icon="droplet" label="White page is transparent" sub="Flood from the sheet's edges through white: what it reaches is background and gets no ink; white inside a bordered sticker stays" checked={whiteBg} onChange={(v) => up({ whiteBg: v })} />
-        <Check icon="droplet" label="Gloss varnish (V1)" sub="Over every sticker, unchoked" checked={!!s.varnish} onChange={(v) => up({ varnish: v })} />
+        <Check icon="flip" label="Mirror for clear stock (reverse print)" sub="Printed on the back of the film and viewed through it, so the whole sheet is mirrored left-to-right. Untick for stock printed face-up." checked={s.mirror !== false} onChange={(v) => up({ mirror: v })} />
+        <Check icon="droplet" label="Gloss varnish (V1)" sub="The first layer down on clear stock, against the film; unchoked" checked={s.varnish !== false} onChange={(v) => up({ varnish: v })} />
         <div className="pe-row" style={{ gap: 8, alignItems: 'center', marginTop: 8 }}>
           <span className="pe-label-sm">White choke</span>
           <input className="pe-input" type="number" min={0} max={8} value={s.chokePx ?? 3} onChange={(e) => up({ chokePx: Math.max(0, Math.min(8, Number(e.target.value) || 0)) })} style={{ width: 60 }} />
@@ -2962,12 +2978,25 @@ function DivinityStickersPanel({ s, up, sourceBytes, pageSizes = [], pageCount =
           </select>
         </div>
       </Section>
-      <Section label="// TIFF FOR THE FLATBED" help="Uncompressed, interleaved 8-bit RGB with the transparency and the W1 (white) and V1 (varnish) spot channels after it, Photoshop polarity (black = ink), sRGB-tagged — the same file the box and the pens use.">
+      <Section label="// THREE LAYER FILES (PRINTEXP)" help="One plain RGB TIFF per layer, identical pixel size, all mirrored, numbered in print order: 1 varnish (first down, against the clear film), 2 color (over white — white prints nothing), 3 white (last, the backing). Load them as the layers of one multi-layer job.">
         <div className="pe-row" style={{ gap: 8, alignItems: 'center' }}>
-          <button className="pe-btn" onClick={download} disabled={busy || !sourceBytes}>{busy ? 'Rendering…' : 'Download TIFF'}</button>
+          <span className="pe-label-sm">Mask files: ink where</span>
+          <select className="pe-select" value={s.maskInk === 'white' ? 'white' : 'black'} onChange={(e) => up({ maskInk: e.target.value })} style={{ width: 150 }}>
+            <option value="black">the file is black</option>
+            <option value="white">the file is white</option>
+          </select>
+        </div>
+        <div className="pe-row" style={{ gap: 8, alignItems: 'center', marginTop: 8 }}>
+          <button className="pe-btn" onClick={downloadLayers} disabled={busy || !sourceBytes}>{busy ? 'Rendering…' : 'Download 3 layer TIFFs (zip)'}</button>
           {err ? <span className="pe-note" style={{ margin: 0, color: '#c0392b' }}>{err}</span> : null}
         </div>
-        <div className="pe-note" style={{ marginTop: 8 }}>The preview shows the sheet as uploaded; the TIFF is what goes to the X600.</div>
+        <div className="pe-note" style={{ marginTop: 8 }}>The white and varnish files are masks: by default black where the ink goes, the same polarity as the spot channels in the combined TIFF. If the RIP reads them the other way round, switch to white.</div>
+      </Section>
+      <Section label="// ONE TIFF WITH SPOT CHANNELS" help="Uncompressed, interleaved 8-bit RGB with the transparency and the W1 (white) and V1 (varnish) spot channels after it, Photoshop polarity (black = ink), sRGB-tagged — the same file the box and the pens use, for a RIP that reads spot channels.">
+        <div className="pe-row" style={{ gap: 8, alignItems: 'center' }}>
+          <button className="pe-btn" onClick={download} disabled={busy || !sourceBytes}>{busy ? 'Rendering…' : 'Download combined TIFF'}</button>
+        </div>
+        <div className="pe-note" style={{ marginTop: 8 }}>Layer order is the RIP&apos;s print mode, not the file&apos;s: for clear stock it is varnish, then color, then white on top as the backing.</div>
       </Section>
     </>
   );

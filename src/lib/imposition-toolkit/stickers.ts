@@ -24,8 +24,14 @@ export interface StickerSheetOptions {
   page?: number;          // 1-based (default 1)
   dpi?: number;           // default 300
   chokePx?: number;       // W1 choke (default 3)
-  varnish?: boolean;      // V1 plate (default OFF)
+  varnish?: boolean;      // V1 plate (default ON: it is the first layer down on clear stock)
   whiteBg?: boolean;      // treat a white page background as transparent (default ON)
+  /** Reverse print on CLEAR stock (default ON): the sheet is printed on the
+   *  back of the film and viewed through it, so the whole sheet is MIRRORED
+   *  left-to-right. The X600 then lays varnish first (against the film),
+   *  color over it, and the white LAST on top as the backing — that order
+   *  is the RIP's print mode; the file carries the plates. */
+  mirror?: boolean;
   /** Smallest blob counted as a sticker, as a fraction of the sheet (default 0.0005 = 0.05%). */
   minStickerFrac?: number;
 }
@@ -76,6 +82,18 @@ export function knockoutWhiteBackground(rgba: Uint8ClampedArray | Uint8Array, w:
     if (na !== a) { rgba[p] = na; touched++; }
   }
   return touched;
+}
+
+/** Mirror an RGBA raster left-to-right, in place. */
+export function mirrorRgba(rgba: Uint8ClampedArray | Uint8Array, w: number, h: number): void {
+  const half = w >> 1;
+  for (let y = 0; y < h; y++) {
+    const row = y * w * 4;
+    for (let x = 0; x < half; x++) {
+      const a = row + x * 4, b = row + (w - 1 - x) * 4;
+      for (let c = 0; c < 4; c++) { const t = rgba[a + c]!; rgba[a + c] = rgba[b + c]!; rgba[b + c] = t; }
+    }
+  }
 }
 
 /** Count the stickers: connected regions of coverage (alpha > 0) on a coarse
@@ -156,9 +174,69 @@ export async function divinityStickersTiff(bytes: Uint8Array, opts: StickerSheet
   const { w, h, rgba } = await renderPage(bytes, opts.page ?? 1, dpi);
   if (opts.whiteBg !== false) knockoutWhiteBackground(rgba, w, h);
   const stickers = findStickers(rgba, w, h, opts.minStickerFrac ?? 0.0005).length;
-  const { buf } = pensPlanesFromRgba(rgba, w, h, { chokePx: opts.chokePx ?? 3, varnish: opts.varnish === true, white: true });
+  if (opts.mirror !== false) mirrorRgba(rgba, w, h);
+  const { buf } = pensPlanesFromRgba(rgba, w, h, { chokePx: opts.chokePx ?? 3, varnish: opts.varnish !== false, white: true });
   const { encodeRgbSpotTiff } = await import('./tiff.ts');
   const { srgbProfile } = await import('./srgb-profile.ts');
   const tiff = encodeRgbSpotTiff({ width: w, height: h, interleaved: buf, spotNames: ['W1', 'V1'], alpha: true, iccProfile: srgbProfile(), dpi });
   return { tiff, stickers };
+}
+
+/* ── Three layer files for PrintExp ────────────────────────────────────────────
+ * The shop prints the stickers on a Chinese UV flatbed through PrintExp,
+ * which takes multi-layer jobs as SEPARATE image files, one per layer, laid
+ * down in the order they are listed. So instead of one TIFF with spot
+ * channels, three plain RGB TIFFs of identical pixel size, all mirrored:
+ *   1-varnish  the V1 plate as a mask (first down, against the clear film)
+ *   2-color    the artwork over white (no alpha: white = no CMYK)
+ *   3-white    the W1 plate as a mask, choked (last, the backing)
+ * Mask polarity is the RIP's convention: `maskInk` 'black' (ink where the
+ * file is black — the box's spot-channel polarity) or 'white'.             */
+
+export interface StickerLayer { name: string; bytes: Uint8Array; }
+
+/** Pure: the three layers' RGB planes from an RGBA render. */
+export function stickerLayerPlanes(
+  rgba: Uint8ClampedArray | Uint8Array, w: number, h: number,
+  opts: { chokePx?: number; maskInk?: 'black' | 'white' } = {},
+): { color: Uint8Array; white: Uint8Array; varnish: Uint8Array } {
+  const { buf, spp } = pensPlanesFromRgba(rgba, w, h, { chokePx: opts.chokePx ?? 3, varnish: true, white: true });
+  const n = w * h;
+  const color = new Uint8Array(n * 3), white = new Uint8Array(n * 3), varnish = new Uint8Array(n * 3);
+  const inkIsBlack = (opts.maskInk ?? 'black') === 'black';
+  for (let i = 0, q = 0, c = 0; i < n; i++, q += spp, c += 3) {
+    const a = buf[q + 3]! / 255;
+    // Color over white: a soft edge pixel prints its share, not full color.
+    color[c] = Math.round(buf[q]! * a + 255 * (1 - a));
+    color[c + 1] = Math.round(buf[q + 1]! * a + 255 * (1 - a));
+    color[c + 2] = Math.round(buf[q + 2]! * a + 255 * (1 - a));
+    // Plates in the TIFF are inverted (0 = full ink); a mask file follows the RIP's convention.
+    const wInk = 255 - buf[q + 4]!, vInk = 255 - buf[q + 5]!;
+    const wv = inkIsBlack ? 255 - wInk : wInk, vv = inkIsBlack ? 255 - vInk : vInk;
+    white[c] = white[c + 1] = white[c + 2] = wv;
+    varnish[c] = varnish[c + 1] = varnish[c + 2] = vv;
+  }
+  return { color, white, varnish };
+}
+
+/** The three files, mirrored for clear stock unless `mirror` is false. Browser only. */
+export async function divinityStickersLayers(
+  bytes: Uint8Array, opts: StickerSheetOptions & { maskInk?: 'black' | 'white'; baseName?: string } = {},
+): Promise<{ files: StickerLayer[]; stickers: number; w: number; h: number }> {
+  const dpi = opts.dpi ?? 300;
+  const { w, h, rgba } = await renderPage(bytes, opts.page ?? 1, dpi);
+  if (opts.whiteBg !== false) knockoutWhiteBackground(rgba, w, h);
+  const stickers = findStickers(rgba, w, h, opts.minStickerFrac ?? 0.0005).length;
+  if (opts.mirror !== false) mirrorRgba(rgba, w, h);
+  const planes = stickerLayerPlanes(rgba, w, h, { chokePx: opts.chokePx ?? 3, maskInk: opts.maskInk });
+  const { encodeRgbSpotTiff } = await import('./tiff.ts');
+  const { srgbProfile } = await import('./srgb-profile.ts');
+  const enc = (p: Uint8Array) => encodeRgbSpotTiff({ width: w, height: h, interleaved: p, spotNames: [], alpha: false, iccProfile: srgbProfile(), dpi });
+  const base = (opts.baseName ?? 'divinity-stickers').replace(/\.[a-z0-9]+$/i, '');
+  const files: StickerLayer[] = [
+    { name: `${base}-1-varnish.tif`, bytes: enc(planes.varnish) },
+    { name: `${base}-2-color.tif`, bytes: enc(planes.color) },
+    { name: `${base}-3-white.tif`, bytes: enc(planes.white) },
+  ];
+  return { files, stickers, w, h };
 }

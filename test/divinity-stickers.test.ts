@@ -75,3 +75,36 @@ test('imageDpi / imageToPdfAtSize: a PNG with pHYs lands at its own size, one wi
   const s2 = (await PDFDocument.load(await imageToPdfAtSize(withPhys, 'image/png'))).getPage(0).getSize();
   assert.ok(Math.abs(s2.width - 600 / 150 * 72) < 0.05, `pHYs 150 dpi → 4 in wide, got ${s2.width / 72}`);
 });
+
+test('mirrorRgba: left-to-right, every channel, odd and even widths', async () => {
+  const { mirrorRgba } = await import('../src/lib/imposition-toolkit/stickers.ts');
+  for (const w of [4, 5]) {
+    const rgba = new Uint8Array(w * 2 * 4);
+    for (let y = 0; y < 2; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4; rgba[i] = x; rgba[i + 1] = 100 + x; rgba[i + 2] = y; rgba[i + 3] = 200 + x; }
+    mirrorRgba(rgba, w, 2);
+    for (let y = 0; y < 2; y++) for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4, sx = w - 1 - x;
+      assert.deepEqual(Array.from(rgba.subarray(i, i + 4)), [sx, 100 + sx, y, 200 + sx], `w=${w} x=${x}`);
+    }
+  }
+});
+
+test('stickerLayerPlanes: color over white with soft edges, white mask choked, varnish mask full, either polarity', async () => {
+  const { stickerLayerPlanes } = await import('../src/lib/imposition-toolkit/stickers.ts');
+  const w = 40, h = 20;
+  const rgba = new Uint8Array(w * h * 4);           // transparent sheet
+  for (let y = 5; y < 15; y++) for (let x = 10; x <= 30; x++) { const i = (y * w + x) * 4; rgba[i] = 255; rgba[i + 1] = 79; rgba[i + 2] = 31; rgba[i + 3] = x === 30 ? 128 : 255; }
+  const L = stickerLayerPlanes(rgba, w, h, { chokePx: 2 });
+  const at = (p: Uint8Array, x: number, y: number) => Array.from(p.subarray((y * w + x) * 3, (y * w + x) * 3 + 3));
+  assert.deepEqual(at(L.color, 20, 10), [255, 79, 31], 'inside: the color');
+  assert.deepEqual(at(L.color, 2, 2), [255, 255, 255], 'empty: white, prints nothing');
+  assert.deepEqual(at(L.color, 30, 10), [255, 167, 143], 'soft edge: half the color over white');
+  assert.deepEqual(at(L.white, 20, 10), [0, 0, 0], 'white mask: black where white prints');
+  assert.deepEqual(at(L.white, 10, 10), [255, 255, 255], 'white mask choked 2 px: edge pixel gets no white');
+  assert.deepEqual(at(L.white, 2, 2), [255, 255, 255]);
+  assert.deepEqual(at(L.varnish, 10, 10), [0, 0, 0], 'varnish unchoked: full at the edge');
+  assert.deepEqual(at(L.varnish, 30, 10), [127, 127, 127], 'varnish keeps the soft edge');
+  const W = stickerLayerPlanes(rgba, w, h, { chokePx: 2, maskInk: 'white' });
+  assert.deepEqual(at(W.white, 20, 10), [255, 255, 255], 'white polarity: white where white prints');
+  assert.deepEqual(at(W.white, 2, 2), [0, 0, 0]);
+});

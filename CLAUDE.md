@@ -344,6 +344,22 @@ by explicit owner instruction — do not "fix" it to combine pages.
   without the transparency, so the transparent canvas's 0,0,0 showed as
   black patches over the sheet, and white is the value that lays down no
   CMYK even on a RIP that ignored the alpha.
+  **Stickers are REVERSE-PRINTED on clear stock** (owner): the sheet is
+  printed on the back of the film and viewed through it, so the TIFF is
+  MIRRORED left-to-right (`mirror`, default ON; off for face-up stock), and
+  the X600 lays varnish first against the film, then color, then the WHITE
+  LAST on top as the backing — so V1 defaults ON here. That order is the
+  RIP's print mode; a TIFF carries plates, not print order, and the
+  channel order (rule 2) never changes. **The shop's flatbed is a Chinese
+  UV printer driven through PrintExp, which takes a multi-layer job as
+  SEPARATE image files, one per layer** (owner: "they should be three
+  separate tiffs"): `divinityStickersLayers` writes three plain RGB TIFFs of
+  identical pixel size, all mirrored, numbered in print order — 1-varnish
+  (the V1 plate as a mask), 2-color (the art composited over white, no
+  alpha, so white prints nothing), 3-white (the W1 plate as a mask, choked)
+  — zipped. Mask polarity (`maskInk`, default 'black' = ink where the file
+  is black, the spot-channel polarity) is a switch because it is the RIP's
+  convention. The combined spot-channel TIFF stays as a second download.
   The step itself is a pass-through; the TIFF is the panel's Download. The
   editor's file picker now takes PNG/JPEG too (`imageToPdfAtSize`: the
   file's own pHYs / JFIF resolution, else 300 dpi) so a sheet lands 1:1 —

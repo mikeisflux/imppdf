@@ -179,7 +179,7 @@ export function defaultSettings(type: StepType): StepSettings {
          exact shape, the white page background knocked out from the edges,
          out as the X600 TIFF. The step passes the sheet through untouched;
          the TIFF comes from the panel's Download. */
-      return { page: 1, tiffDpi: 300, chokePx: 3, varnish: false, whiteBg: true };
+      return { page: 1, tiffDpi: 300, chokePx: 3, varnish: true, whiteBg: true, mirror: true, maskInk: 'black' };
     case 'flatten':
       /* Render every page flat and write it back as one image per page: no
          soft masks, groups, blend modes or wrapper XObjects can survive. 300
