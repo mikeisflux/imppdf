@@ -353,13 +353,16 @@ by explicit owner instruction — do not "fix" it to combine pages.
   channel order (rule 2) never changes. **The shop's flatbed is a Chinese
   UV printer driven through PrintExp, which takes a multi-layer job as
   SEPARATE image files, one per layer** (owner: "they should be three
-  separate tiffs"): `divinityStickersLayers` writes three plain RGB TIFFs of
-  identical pixel size, all mirrored, numbered in print order — 1-varnish
-  (the V1 plate as a mask), 2-color (the art composited over white, no
-  alpha, so white prints nothing), 3-white (the W1 plate as a mask, choked)
-  — zipped. Mask polarity (`maskInk`, default 'black' = ink where the file
-  is black, the spot-channel polarity) is a switch because it is the RIP's
-  convention. The combined spot-channel TIFF stays as a second download.
+  separate tiffs"): `divinityStickersLayers` writes three TIFFs **in the
+  same 6-channel spot-channel format as the box** (rules 1–6), identical
+  pixel size, all mirrored, each carrying ink in ONLY its own layer,
+  numbered in print order — 1-varnish (RGB white, V1 = the plate, W1
+  empty), 2-color (the art, W1 and V1 empty), 3-white (RGB white, W1 = the
+  choked plate, V1 empty) — zipped. **Plain RGB masks (black where the ink
+  goes) were tried and the RIP printed them as COLOR — black ink on both
+  layers. Never again:** the RIP reads spot channels, not masks, and the
+  RGB of a non-color layer is WHITE so it lays down no CMYK whatever the
+  RIP does with the alpha. The combined TIFF stays as a second download.
   The step itself is a pass-through; the TIFF is the panel's Download. The
   editor's file picker now takes PNG/JPEG too (`imageToPdfAtSize`: the
   file's own pHYs / JFIF resolution, else 300 dpi) so a sheet lands 1:1 —

@@ -89,22 +89,26 @@ test('mirrorRgba: left-to-right, every channel, odd and even widths', async () =
   }
 });
 
-test('stickerLayerPlanes: color over white with soft edges, white mask choked, varnish mask full, either polarity', async () => {
+test('stickerLayerPlanes: three spot-channel files, ink only in its own layer, never color in a mask file', async () => {
   const { stickerLayerPlanes } = await import('../src/lib/imposition-toolkit/stickers.ts');
   const w = 40, h = 20;
   const rgba = new Uint8Array(w * h * 4);           // transparent sheet
   for (let y = 5; y < 15; y++) for (let x = 10; x <= 30; x++) { const i = (y * w + x) * 4; rgba[i] = 255; rgba[i + 1] = 79; rgba[i + 2] = 31; rgba[i + 3] = x === 30 ? 128 : 255; }
   const L = stickerLayerPlanes(rgba, w, h, { chokePx: 2 });
-  const at = (p: Uint8Array, x: number, y: number) => Array.from(p.subarray((y * w + x) * 3, (y * w + x) * 3 + 3));
-  assert.deepEqual(at(L.color, 20, 10), [255, 79, 31], 'inside: the color');
-  assert.deepEqual(at(L.color, 2, 2), [255, 255, 255], 'empty: white, prints nothing');
-  assert.deepEqual(at(L.color, 30, 10), [255, 167, 143], 'soft edge: half the color over white');
-  assert.deepEqual(at(L.white, 20, 10), [0, 0, 0], 'white mask: black where white prints');
-  assert.deepEqual(at(L.white, 10, 10), [255, 255, 255], 'white mask choked 2 px: edge pixel gets no white');
-  assert.deepEqual(at(L.white, 2, 2), [255, 255, 255]);
-  assert.deepEqual(at(L.varnish, 10, 10), [0, 0, 0], 'varnish unchoked: full at the edge');
-  assert.deepEqual(at(L.varnish, 30, 10), [127, 127, 127], 'varnish keeps the soft edge');
-  const W = stickerLayerPlanes(rgba, w, h, { chokePx: 2, maskInk: 'white' });
-  assert.deepEqual(at(W.white, 20, 10), [255, 255, 255], 'white polarity: white where white prints');
-  assert.deepEqual(at(W.white, 2, 2), [0, 0, 0]);
+  assert.equal(L.spp, 6);
+  const at = (p: Uint8Array, x: number, y: number) => Array.from(p.subarray((y * w + x) * 6, (y * w + x) * 6 + 6));
+  // Color file: the art and its coverage, no spots anywhere.
+  assert.deepEqual(at(L.color, 20, 10), [255, 79, 31, 255, 255, 255]);
+  assert.deepEqual(at(L.color, 2, 2), [255, 255, 255, 0, 255, 255]);
+  // White file: white RGB everywhere (no CMYK), W1 full ink inside, choked 2 px at the edge, V1 never.
+  assert.deepEqual(at(L.white, 20, 10), [255, 255, 255, 255, 0, 255]);
+  assert.deepEqual(at(L.white, 10, 10), [255, 255, 255, 0, 255, 255], 'edge pixel choked: no white, no coverage');
+  assert.deepEqual(at(L.white, 2, 2), [255, 255, 255, 0, 255, 255]);
+  // Varnish file: white RGB, V1 full inside and unchoked at the edge, soft edge kept, W1 never.
+  assert.deepEqual(at(L.varnish, 20, 10), [255, 255, 255, 255, 255, 0]);
+  assert.deepEqual(at(L.varnish, 10, 10), [255, 255, 255, 255, 255, 0], 'unchoked at the edge');
+  assert.deepEqual(at(L.varnish, 30, 10), [255, 255, 255, 128, 255, 127], 'soft edge kept');
+  assert.deepEqual(at(L.varnish, 2, 2), [255, 255, 255, 0, 255, 255]);
+  // Nothing but white RGB in the two mask files, anywhere.
+  for (const p of [L.white, L.varnish]) for (let i = 0; i < w * h; i++) assert.ok(p[i * 6] === 255 && p[i * 6 + 1] === 255 && p[i * 6 + 2] === 255);
 });

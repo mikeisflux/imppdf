@@ -2921,7 +2921,7 @@ function DivinityStickersPanel({ s, up, sourceBytes, pageSizes = [], pageCount =
       const { zipStore } = await import('@/lib/imposition-toolkit/zip');
       const { files } = await divinityStickersLayers(sourceBytes.slice(), {
         page, dpi: s.tiffDpi ?? 300, chokePx: s.chokePx ?? 3, whiteBg, mirror: s.mirror !== false,
-        maskInk: s.maskInk === 'white' ? 'white' : 'black', baseName: `divinity-stickers${pageCount > 1 ? `-p${page}` : ''}`,
+        baseName: `divinity-stickers${pageCount > 1 ? `-p${page}` : ''}`,
       });
       downloadFile(zipStore(files), `divinity-stickers${pageCount > 1 ? `-p${page}` : ''}-layers.zip`, 'application/zip');
     } catch (e) { setErr(e instanceof Error ? e.message : 'Layer export failed.'); }
@@ -2978,19 +2978,12 @@ function DivinityStickersPanel({ s, up, sourceBytes, pageSizes = [], pageCount =
           </select>
         </div>
       </Section>
-      <Section label="// THREE LAYER FILES (PRINTEXP)" help="One plain RGB TIFF per layer, identical pixel size, all mirrored, numbered in print order: 1 varnish (first down, against the clear film), 2 color (over white — white prints nothing), 3 white (last, the backing). Load them as the layers of one multi-layer job.">
+      <Section label="// THREE LAYER FILES" help="Three TIFFs in the same spot-channel format as the box, identical pixel size, all mirrored, each carrying ink in only its own layer, numbered in print order: 1 varnish (V1 only — first down, against the clear film), 2 color (RGB only), 3 white (W1 only, choked — last, the backing). The RGB of the varnish and white files is white, so they lay down no color.">
         <div className="pe-row" style={{ gap: 8, alignItems: 'center' }}>
-          <span className="pe-label-sm">Mask files: ink where</span>
-          <select className="pe-select" value={s.maskInk === 'white' ? 'white' : 'black'} onChange={(e) => up({ maskInk: e.target.value })} style={{ width: 150 }}>
-            <option value="black">the file is black</option>
-            <option value="white">the file is white</option>
-          </select>
-        </div>
-        <div className="pe-row" style={{ gap: 8, alignItems: 'center', marginTop: 8 }}>
           <button className="pe-btn" onClick={downloadLayers} disabled={busy || !sourceBytes}>{busy ? 'Rendering…' : 'Download 3 layer TIFFs (zip)'}</button>
           {err ? <span className="pe-note" style={{ margin: 0, color: '#c0392b' }}>{err}</span> : null}
         </div>
-        <div className="pe-note" style={{ marginTop: 8 }}>The white and varnish files are masks: by default black where the ink goes, the same polarity as the spot channels in the combined TIFF. If the RIP reads them the other way round, switch to white.</div>
+        <div className="pe-note" style={{ marginTop: 8 }}>Run them through the RIP exactly as the box file goes through it: it reads the W1 and V1 channels, so the varnish file prints only varnish and the white file prints only white. Never load them as color images.</div>
       </Section>
       <Section label="// ONE TIFF WITH SPOT CHANNELS" help="Uncompressed, interleaved 8-bit RGB with the transparency and the W1 (white) and V1 (varnish) spot channels after it, Photoshop polarity (black = ink), sRGB-tagged — the same file the box and the pens use, for a RIP that reads spot channels.">
         <div className="pe-row" style={{ gap: 8, alignItems: 'center' }}>

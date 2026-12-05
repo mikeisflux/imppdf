@@ -182,56 +182,56 @@ export async function divinityStickersTiff(bytes: Uint8Array, opts: StickerSheet
   return { tiff, stickers };
 }
 
-/* ── Three layer files for PrintExp ────────────────────────────────────────────
- * The shop prints the stickers on a Chinese UV flatbed through PrintExp,
- * which takes multi-layer jobs as SEPARATE image files, one per layer, laid
- * down in the order they are listed. So instead of one TIFF with spot
- * channels, three plain RGB TIFFs of identical pixel size, all mirrored:
- *   1-varnish  the V1 plate as a mask (first down, against the clear film)
- *   2-color    the artwork over white (no alpha: white = no CMYK)
- *   3-white    the W1 plate as a mask, choked (last, the backing)
- * Mask polarity is the RIP's convention: `maskInk` 'black' (ink where the
- * file is black — the box's spot-channel polarity) or 'white'.             */
+/* ── Three layer files ─────────────────────────────────────────────────────────
+ * The shop's RIP reads the W1/V1 SPOT CHANNELS of a 6-channel TIFF (that is
+ * how the box prints) and hands PrintExp the layers. So "three separate
+ * tiffs" means three files in that SAME format, each carrying ink in only
+ * its own layer, all mirrored, identical pixel size, numbered in print
+ * order for clear stock:
+ *   1-varnish  RGB white, V1 = the varnish plate, W1 empty
+ *   2-color    RGB art over white, W1 and V1 empty
+ *   3-white    RGB white, W1 = the white plate (choked), V1 empty
+ * Plain RGB masks (black where the ink goes) were tried first and the RIP
+ * printed them as color — black ink on both layers. Never again: every
+ * layer file is the spot-channel TIFF, and the RGB of a layer that is not
+ * the color layer is WHITE, which lays down no CMYK whatever the RIP does
+ * with the alpha.                                                          */
 
 export interface StickerLayer { name: string; bytes: Uint8Array; }
 
-/** Pure: the three layers' RGB planes from an RGBA render. */
+/** Pure: the three files' 6-channel planes (R,G,B,A,W1,V1, spot channels
+ *  inverted: 0 = full ink) from one RGBA render. */
 export function stickerLayerPlanes(
-  rgba: Uint8ClampedArray | Uint8Array, w: number, h: number,
-  opts: { chokePx?: number; maskInk?: 'black' | 'white' } = {},
-): { color: Uint8Array; white: Uint8Array; varnish: Uint8Array } {
+  rgba: Uint8ClampedArray | Uint8Array, w: number, h: number, opts: { chokePx?: number } = {},
+): { spp: number; varnish: Uint8Array; color: Uint8Array; white: Uint8Array } {
   const { buf, spp } = pensPlanesFromRgba(rgba, w, h, { chokePx: opts.chokePx ?? 3, varnish: true, white: true });
   const n = w * h;
-  const color = new Uint8Array(n * 3), white = new Uint8Array(n * 3), varnish = new Uint8Array(n * 3);
-  const inkIsBlack = (opts.maskInk ?? 'black') === 'black';
-  for (let i = 0, q = 0, c = 0; i < n; i++, q += spp, c += 3) {
-    const a = buf[q + 3]! / 255;
-    // Color over white: a soft edge pixel prints its share, not full color.
-    color[c] = Math.round(buf[q]! * a + 255 * (1 - a));
-    color[c + 1] = Math.round(buf[q + 1]! * a + 255 * (1 - a));
-    color[c + 2] = Math.round(buf[q + 2]! * a + 255 * (1 - a));
-    // Plates in the TIFF are inverted (0 = full ink); a mask file follows the RIP's convention.
-    const wInk = 255 - buf[q + 4]!, vInk = 255 - buf[q + 5]!;
-    const wv = inkIsBlack ? 255 - wInk : wInk, vv = inkIsBlack ? 255 - vInk : vInk;
-    white[c] = white[c + 1] = white[c + 2] = wv;
-    varnish[c] = varnish[c + 1] = varnish[c + 2] = vv;
+  const varnish = new Uint8Array(n * spp), color = new Uint8Array(n * spp), white = new Uint8Array(n * spp);
+  for (let i = 0, q = 0; i < n; i++, q += spp) {
+    const a = buf[q + 3]!, w1 = buf[q + 4]!, v1 = buf[q + 5]!;     // w1/v1 inverted: 255 = no ink
+    // Color layer: the art, its coverage, no spots.
+    color[q] = buf[q]!; color[q + 1] = buf[q + 1]!; color[q + 2] = buf[q + 2]!; color[q + 3] = a; color[q + 4] = 255; color[q + 5] = 255;
+    // Varnish layer: white RGB (no CMYK), coverage = the varnish, only V1 carries ink.
+    varnish[q] = 255; varnish[q + 1] = 255; varnish[q + 2] = 255; varnish[q + 3] = 255 - v1; varnish[q + 4] = 255; varnish[q + 5] = v1;
+    // White layer: white RGB, coverage = the (choked) white, only W1 carries ink.
+    white[q] = 255; white[q + 1] = 255; white[q + 2] = 255; white[q + 3] = 255 - w1; white[q + 4] = w1; white[q + 5] = 255;
   }
-  return { color, white, varnish };
+  return { spp, varnish, color, white };
 }
 
 /** The three files, mirrored for clear stock unless `mirror` is false. Browser only. */
 export async function divinityStickersLayers(
-  bytes: Uint8Array, opts: StickerSheetOptions & { maskInk?: 'black' | 'white'; baseName?: string } = {},
+  bytes: Uint8Array, opts: StickerSheetOptions & { baseName?: string } = {},
 ): Promise<{ files: StickerLayer[]; stickers: number; w: number; h: number }> {
   const dpi = opts.dpi ?? 300;
   const { w, h, rgba } = await renderPage(bytes, opts.page ?? 1, dpi);
   if (opts.whiteBg !== false) knockoutWhiteBackground(rgba, w, h);
   const stickers = findStickers(rgba, w, h, opts.minStickerFrac ?? 0.0005).length;
   if (opts.mirror !== false) mirrorRgba(rgba, w, h);
-  const planes = stickerLayerPlanes(rgba, w, h, { chokePx: opts.chokePx ?? 3, maskInk: opts.maskInk });
+  const planes = stickerLayerPlanes(rgba, w, h, { chokePx: opts.chokePx ?? 3 });
   const { encodeRgbSpotTiff } = await import('./tiff.ts');
   const { srgbProfile } = await import('./srgb-profile.ts');
-  const enc = (p: Uint8Array) => encodeRgbSpotTiff({ width: w, height: h, interleaved: p, spotNames: [], alpha: false, iccProfile: srgbProfile(), dpi });
+  const enc = (p: Uint8Array) => encodeRgbSpotTiff({ width: w, height: h, interleaved: p, spotNames: ['W1', 'V1'], alpha: true, iccProfile: srgbProfile(), dpi });
   const base = (opts.baseName ?? 'divinity-stickers').replace(/\.[a-z0-9]+$/i, '');
   const files: StickerLayer[] = [
     { name: `${base}-1-varnish.tif`, bytes: enc(planes.varnish) },
