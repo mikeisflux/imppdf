@@ -353,8 +353,11 @@ by explicit owner instruction — do not "fix" it to combine pages.
   channel order (rule 2) never changes. **The shop's flatbed is a Chinese
   UV printer driven through PrintExp, which takes a multi-layer job as
   SEPARATE image files, one per layer** (owner: "they should be three
-  separate tiffs"): `divinityStickersLayers` writes three TIFFs **in the
-  same 6-channel spot-channel format as the box** (rules 1–6), identical
+  separate tiffs"): `divinityStickersLayers` writes three TIFFs whose
+  channels are **EXACTLY R, G, B, W1, V1 — NO transparency channel** (owner:
+  "the only channels in the file should be rgb r g b w1 and v1 and it needs
+  to be in every one"; rules 1, 3–6 hold, the alpha of rule 2 is left out
+  here and "no ink" is white RGB plus empty spots), identical
   pixel size, all mirrored, each carrying ink in ONLY its own layer,
   numbered in print order — 1-varnish (RGB white, V1 = the plate, W1
   empty), 2-color (the art, W1 and V1 empty), 3-white (RGB white, W1 = the

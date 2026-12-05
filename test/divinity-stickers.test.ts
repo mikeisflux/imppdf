@@ -89,26 +89,37 @@ test('mirrorRgba: left-to-right, every channel, odd and even widths', async () =
   }
 });
 
-test('stickerLayerPlanes: three spot-channel files, ink only in its own layer, never color in a mask file', async () => {
+test('stickerLayerPlanes: three files with exactly R,G,B,W1,V1, ink only in its own layer, white RGB in the mask files', async () => {
   const { stickerLayerPlanes } = await import('../src/lib/imposition-toolkit/stickers.ts');
   const w = 40, h = 20;
   const rgba = new Uint8Array(w * h * 4);           // transparent sheet
   for (let y = 5; y < 15; y++) for (let x = 10; x <= 30; x++) { const i = (y * w + x) * 4; rgba[i] = 255; rgba[i + 1] = 79; rgba[i + 2] = 31; rgba[i + 3] = x === 30 ? 128 : 255; }
   const L = stickerLayerPlanes(rgba, w, h, { chokePx: 2 });
-  assert.equal(L.spp, 6);
-  const at = (p: Uint8Array, x: number, y: number) => Array.from(p.subarray((y * w + x) * 6, (y * w + x) * 6 + 6));
-  // Color file: the art and its coverage, no spots anywhere.
-  assert.deepEqual(at(L.color, 20, 10), [255, 79, 31, 255, 255, 255]);
-  assert.deepEqual(at(L.color, 2, 2), [255, 255, 255, 0, 255, 255]);
-  // White file: white RGB everywhere (no CMYK), W1 full ink inside, choked 2 px at the edge, V1 never.
-  assert.deepEqual(at(L.white, 20, 10), [255, 255, 255, 255, 0, 255]);
-  assert.deepEqual(at(L.white, 10, 10), [255, 255, 255, 0, 255, 255], 'edge pixel choked: no white, no coverage');
-  assert.deepEqual(at(L.white, 2, 2), [255, 255, 255, 0, 255, 255]);
+  assert.equal(L.spp, 5, 'R,G,B,W1,V1 — no alpha');
+  const at = (p: Uint8Array, x: number, y: number) => Array.from(p.subarray((y * w + x) * 5, (y * w + x) * 5 + 5));
+  // Color file: the art over white, soft edge blended, no spots anywhere.
+  assert.deepEqual(at(L.color, 20, 10), [255, 79, 31, 255, 255]);
+  assert.deepEqual(at(L.color, 30, 10), [255, 167, 143, 255, 255], 'soft edge: half the color over white');
+  assert.deepEqual(at(L.color, 2, 2), [255, 255, 255, 255, 255]);
+  // White file: white RGB everywhere, W1 full inside, choked 2 px at the edge, V1 never.
+  assert.deepEqual(at(L.white, 20, 10), [255, 255, 255, 0, 255]);
+  assert.deepEqual(at(L.white, 10, 10), [255, 255, 255, 255, 255], 'edge pixel choked: no white');
+  assert.deepEqual(at(L.white, 2, 2), [255, 255, 255, 255, 255]);
   // Varnish file: white RGB, V1 full inside and unchoked at the edge, soft edge kept, W1 never.
-  assert.deepEqual(at(L.varnish, 20, 10), [255, 255, 255, 255, 255, 0]);
-  assert.deepEqual(at(L.varnish, 10, 10), [255, 255, 255, 255, 255, 0], 'unchoked at the edge');
-  assert.deepEqual(at(L.varnish, 30, 10), [255, 255, 255, 128, 255, 127], 'soft edge kept');
-  assert.deepEqual(at(L.varnish, 2, 2), [255, 255, 255, 0, 255, 255]);
-  // Nothing but white RGB in the two mask files, anywhere.
-  for (const p of [L.white, L.varnish]) for (let i = 0; i < w * h; i++) assert.ok(p[i * 6] === 255 && p[i * 6 + 1] === 255 && p[i * 6 + 2] === 255);
+  assert.deepEqual(at(L.varnish, 20, 10), [255, 255, 255, 255, 0]);
+  assert.deepEqual(at(L.varnish, 10, 10), [255, 255, 255, 255, 0], 'unchoked at the edge');
+  assert.deepEqual(at(L.varnish, 30, 10), [255, 255, 255, 255, 127], 'soft edge kept');
+  assert.deepEqual(at(L.varnish, 2, 2), [255, 255, 255, 255, 255]);
+  for (const p of [L.white, L.varnish]) for (let i = 0; i < w * h; i++) assert.ok(p[i * 5] === 255 && p[i * 5 + 1] === 255 && p[i * 5 + 2] === 255);
+  // Encoded: 5 samples per pixel, two extra samples, channel names W1 and V1 and nothing else.
+  const { encodeRgbSpotTiff } = await import('../src/lib/imposition-toolkit/tiff.ts');
+  const b = Buffer.from(encodeRgbSpotTiff({ width: w, height: h, interleaved: L.white, spotNames: ['W1', 'V1'], alpha: false, dpi: 300 }));
+  const le = b.toString('latin1', 0, 2) === 'II';
+  const u16 = (o: number) => le ? b.readUInt16LE(o) : b.readUInt16BE(o), u32 = (o: number) => le ? b.readUInt32LE(o) : b.readUInt32BE(o);
+  const ifd = u32(4), n = u16(ifd); const tags: Record<number, { count: number; off: number }> = {};
+  for (let i = 0; i < n; i++) { const o = ifd + 2 + i * 12; tags[u16(o)] = { count: u32(o + 4), off: o + 8 }; }
+  assert.equal(u16(tags[277]!.off), 5);
+  assert.equal(tags[338]!.count, 2);
+  const ps = tags[34377]!; const psText = b.subarray(u32(ps.off), u32(ps.off) + ps.count).toString('latin1');
+  assert.ok(psText.includes('W1') && psText.includes('V1') && !psText.includes('Transparency') && !psText.includes('Alpha'));
 });

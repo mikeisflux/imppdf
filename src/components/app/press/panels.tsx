@@ -2978,7 +2978,7 @@ function DivinityStickersPanel({ s, up, sourceBytes, pageSizes = [], pageCount =
           </select>
         </div>
       </Section>
-      <Section label="// THREE LAYER FILES" help="Three TIFFs in the same spot-channel format as the box, identical pixel size, all mirrored, each carrying ink in only its own layer, numbered in print order: 1 varnish (V1 only — first down, against the clear film), 2 color (RGB only), 3 white (W1 only, choked — last, the backing). The RGB of the varnish and white files is white, so they lay down no color.">
+      <Section label="// THREE LAYER FILES" help="Three TIFFs whose channels are exactly RGB, R, G, B, W1 and V1 — no transparency channel — identical pixel size, all mirrored, each carrying ink in only its own layer, numbered in print order: 1 varnish (V1 only — first down, against the clear film), 2 color (RGB only), 3 white (W1 only, choked — last, the backing). The RGB of the varnish and white files is white, so they lay down no color.">
         <div className="pe-row" style={{ gap: 8, alignItems: 'center' }}>
           <button className="pe-btn" onClick={downloadLayers} disabled={busy || !sourceBytes}>{busy ? 'Rendering…' : 'Download 3 layer TIFFs (zip)'}</button>
           {err ? <span className="pe-note" style={{ margin: 0, color: '#c0392b' }}>{err}</span> : null}

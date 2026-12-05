@@ -183,14 +183,18 @@ export async function divinityStickersTiff(bytes: Uint8Array, opts: StickerSheet
 }
 
 /* ── Three layer files ─────────────────────────────────────────────────────────
- * The shop's RIP reads the W1/V1 SPOT CHANNELS of a 6-channel TIFF (that is
- * how the box prints) and hands PrintExp the layers. So "three separate
- * tiffs" means three files in that SAME format, each carrying ink in only
- * its own layer, all mirrored, identical pixel size, numbered in print
- * order for clear stock:
+ * The shop's RIP reads the W1/V1 SPOT CHANNELS (that is how the box prints)
+ * and hands PrintExp the layers. So "three separate tiffs" means three files
+ * whose channels are EXACTLY R, G, B, W1, V1 — no transparency channel
+ * (owner: "the only channels in the file should be rgb r g b w1 and v1 and
+ * it needs to be in every one") — each carrying ink in only its own layer,
+ * all mirrored, identical pixel size, numbered in print order for clear
+ * stock:
  *   1-varnish  RGB white, V1 = the varnish plate, W1 empty
- *   2-color    RGB art over white, W1 and V1 empty
+ *   2-color    RGB art composited over white, W1 and V1 empty
  *   3-white    RGB white, W1 = the white plate (choked), V1 empty
+ * With no alpha, "no ink" is carried by WHITE RGB (no CMYK) and by the empty
+ * spot channels; a soft sticker edge is the color blended over white.
  * Plain RGB masks (black where the ink goes) were tried first and the RIP
  * printed them as color — black ink on both layers. Never again: every
  * layer file is the spot-channel TIFF, and the RGB of a layer that is not
@@ -199,22 +203,25 @@ export async function divinityStickersTiff(bytes: Uint8Array, opts: StickerSheet
 
 export interface StickerLayer { name: string; bytes: Uint8Array; }
 
-/** Pure: the three files' 6-channel planes (R,G,B,A,W1,V1, spot channels
- *  inverted: 0 = full ink) from one RGBA render. */
+/** Pure: the three files' 5-channel planes (R,G,B,W1,V1 — no alpha; spot
+ *  channels inverted: 0 = full ink) from one RGBA render. */
 export function stickerLayerPlanes(
   rgba: Uint8ClampedArray | Uint8Array, w: number, h: number, opts: { chokePx?: number } = {},
 ): { spp: number; varnish: Uint8Array; color: Uint8Array; white: Uint8Array } {
-  const { buf, spp } = pensPlanesFromRgba(rgba, w, h, { chokePx: opts.chokePx ?? 3, varnish: true, white: true });
-  const n = w * h;
+  const { buf, spp: src } = pensPlanesFromRgba(rgba, w, h, { chokePx: opts.chokePx ?? 3, varnish: true, white: true });
+  const n = w * h, spp = 5;
   const varnish = new Uint8Array(n * spp), color = new Uint8Array(n * spp), white = new Uint8Array(n * spp);
-  for (let i = 0, q = 0; i < n; i++, q += spp) {
-    const a = buf[q + 3]!, w1 = buf[q + 4]!, v1 = buf[q + 5]!;     // w1/v1 inverted: 255 = no ink
-    // Color layer: the art, its coverage, no spots.
-    color[q] = buf[q]!; color[q + 1] = buf[q + 1]!; color[q + 2] = buf[q + 2]!; color[q + 3] = a; color[q + 4] = 255; color[q + 5] = 255;
-    // Varnish layer: white RGB (no CMYK), coverage = the varnish, only V1 carries ink.
-    varnish[q] = 255; varnish[q + 1] = 255; varnish[q + 2] = 255; varnish[q + 3] = 255 - v1; varnish[q + 4] = 255; varnish[q + 5] = v1;
-    // White layer: white RGB, coverage = the (choked) white, only W1 carries ink.
-    white[q] = 255; white[q + 1] = 255; white[q + 2] = 255; white[q + 3] = 255 - w1; white[q + 4] = w1; white[q + 5] = 255;
+  for (let i = 0, q = 0, o = 0; i < n; i++, q += src, o += spp) {
+    const a = buf[q + 3]! / 255, w1 = buf[q + 4]!, v1 = buf[q + 5]!;     // w1/v1 inverted: 255 = no ink
+    // Color layer: the art composited over white (a soft edge prints its share), no spots.
+    color[o] = Math.round(buf[q]! * a + 255 * (1 - a));
+    color[o + 1] = Math.round(buf[q + 1]! * a + 255 * (1 - a));
+    color[o + 2] = Math.round(buf[q + 2]! * a + 255 * (1 - a));
+    color[o + 3] = 255; color[o + 4] = 255;
+    // Varnish layer: white RGB (no CMYK), only V1 carries ink.
+    varnish[o] = 255; varnish[o + 1] = 255; varnish[o + 2] = 255; varnish[o + 3] = 255; varnish[o + 4] = v1;
+    // White layer: white RGB, only W1 carries the (choked) ink.
+    white[o] = 255; white[o + 1] = 255; white[o + 2] = 255; white[o + 3] = w1; white[o + 4] = 255;
   }
   return { spp, varnish, color, white };
 }
@@ -231,7 +238,8 @@ export async function divinityStickersLayers(
   const planes = stickerLayerPlanes(rgba, w, h, { chokePx: opts.chokePx ?? 3 });
   const { encodeRgbSpotTiff } = await import('./tiff.ts');
   const { srgbProfile } = await import('./srgb-profile.ts');
-  const enc = (p: Uint8Array) => encodeRgbSpotTiff({ width: w, height: h, interleaved: p, spotNames: ['W1', 'V1'], alpha: true, iccProfile: srgbProfile(), dpi });
+  // Channels: R, G, B, W1, V1 — no transparency channel (owner).
+  const enc = (p: Uint8Array) => encodeRgbSpotTiff({ width: w, height: h, interleaved: p, spotNames: ['W1', 'V1'], alpha: false, iccProfile: srgbProfile(), dpi });
   const base = (opts.baseName ?? 'divinity-stickers').replace(/\.[a-z0-9]+$/i, '');
   const files: StickerLayer[] = [
     { name: `${base}-1-varnish.tif`, bytes: enc(planes.varnish) },
