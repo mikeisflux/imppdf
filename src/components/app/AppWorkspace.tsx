@@ -21,6 +21,7 @@ const PLUGIN_TO_PRESS_OP: Record<string, string> = {
   repair: 'pdfrepair',
   flatten: 'flatten',
   divinitypens: 'divinitypens',
+  divinitystickers: 'divinitystickers',
 };
 
 interface Entitlement {

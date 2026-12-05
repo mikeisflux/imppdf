@@ -327,6 +327,23 @@ by explicit owner instruction — do not "fix" it to combine pages.
   `/ColorSpace` is the Separation array by REF, never the resource name
   (that is defined only for inline images; pdf.js rejects it on an XObject and
   paints the plate gray).
+- **Divinity Stickers** (`stickers.ts`, step `divinitystickers`) is a sticker
+  sheet for the UV flatbed: the working file's page is rendered by pdf.js
+  with a transparent background, the WHITE PAGE BACKGROUND is knocked out by
+  flooding from the sheet's edges through near-white (ramp none at ≤221,
+  full at ≥245 — never a hard threshold), so everything the flood reaches
+  is background and everything it cannot reach is a sticker: a white sticker
+  with a border keeps its white, white inside a sticker is never touched.
+  The stickers are counted as connected coverage (8-connected, coarse grid,
+  ≥0.05 % of the sheet) so the panel says what it found. Out as the X600
+  TIFF (rules 1–6, 10) through the same plane builder as the pens: W1 =
+  alpha choked `chokePx` (default 3, as the box), V1 = alpha unchoked when
+  varnish is on (default OFF), both inverted, nothing between the stickers.
+  The step itself is a pass-through; the TIFF is the panel's Download. The
+  editor's file picker now takes PNG/JPEG too (`imageToPdfAtSize`: the
+  file's own pHYs / JFIF resolution, else 300 dpi) so a sheet lands 1:1 —
+  the plain `imageToPdf` (page = pixels in points, 72 dpi) stays for art
+  that is fitted into a cell.
 - **Flatten for Print** (`flatten.ts`, step `flatten`) is the one flattening
   nothing survives: every page is rendered by pdf.js exactly as Acrobat shows
   it and written back as ONE opaque image per page (300 dpi JPEG 92 default,

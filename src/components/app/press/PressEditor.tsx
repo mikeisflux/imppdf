@@ -140,7 +140,16 @@ export function PressEditor({ initialOp, usage, onUpgrade, onSignIn, gateExport 
     if (!list.length) return;
     setError('');
     try {
-      const picked = await Promise.all(list.map(async (f) => new Uint8Array(await f.arrayBuffer())));
+      // An image (PNG/JPEG) becomes a one-page PDF at its real size — its own
+      // resolution when it declares one, else 300 dpi — so a sticker sheet or
+      // a scan lands on the bed 1:1 instead of at 72 dpi.
+      const picked = await Promise.all(list.map(async (f) => {
+        const bytes = new Uint8Array(await f.arrayBuffer());
+        const isImg = /^image\//.test(f.type) || /\.(png|jpe?g)$/i.test(f.name);
+        if (!isImg) return bytes;
+        const { imageToPdfAtSize } = await import('@/lib/imposition-toolkit/impose');
+        return new Uint8Array(await imageToPdfAtSize(bytes, f.type));
+      }));
       const parts = file ? [file.bytes, ...picked] : picked;
       const bytes = parts.length > 1 ? await mergePdfs(parts) : parts[0]!;
       const info = await getPdfInfo(bytes);
@@ -658,7 +667,7 @@ export function PressEditor({ initialOp, usage, onUpgrade, onSignIn, gateExport 
         )}
       </div>
 
-      <input ref={inputRef} type="file" accept="application/pdf,.pdf" multiple hidden onChange={(e) => { const el = e.target; void onPick(el.files); el.value = ''; }} />
+      <input ref={inputRef} type="file" accept="application/pdf,.pdf,image/png,image/jpeg,.png,.jpg,.jpeg" multiple hidden onChange={(e) => { const el = e.target; void onPick(el.files); el.value = ''; }} />
       <input ref={folderRef} type="file" hidden {...{ webkitdirectory: '', directory: '', mozdirectory: '' }}
         onChange={(e) => {
           const pdfs = Array.from(e.target.files ?? []).filter((f) => /\.pdf$/i.test(f.name)).sort((a, b) => a.name.localeCompare(b.name));

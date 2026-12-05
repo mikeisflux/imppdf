@@ -6540,6 +6540,63 @@ export async function imageToPdf(bytes: Uint8Array, mime: string): Promise<Uint8
   return doc.save();
 }
 
+/** The resolution an image file declares for itself: PNG pHYs (pixels per
+ *  meter) or JPEG JFIF density (dpi / dpcm). Null when it says nothing. */
+export function imageDpi(bytes: Uint8Array): number | null {
+  const isPng = bytes[0] === 0x89 && bytes[1] === 0x50, isJpg = bytes[0] === 0xff && bytes[1] === 0xd8;
+  const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  if (isPng) {
+    let p = 8;
+    while (p + 8 <= bytes.length) {
+      const len = dv.getUint32(p), type = String.fromCharCode(bytes[p + 4]!, bytes[p + 5]!, bytes[p + 6]!, bytes[p + 7]!);
+      if (type === 'pHYs' && len >= 9) {
+        const ppx = dv.getUint32(p + 8), unit = bytes[p + 16];
+        return unit === 1 && ppx > 0 ? ppx * 0.0254 : null;
+      }
+      if (type === 'IDAT' || type === 'IEND') return null;
+      p += 12 + len;
+    }
+    return null;
+  }
+  if (isJpg) {
+    let p = 2;
+    while (p + 4 <= bytes.length && bytes[p] === 0xff) {
+      const marker = bytes[p + 1]!, len = dv.getUint16(p + 2);
+      if (marker === 0xe0 && bytes[p + 4] === 0x4a && bytes[p + 5] === 0x46) {       // APP0 "JFIF"
+        const units = bytes[p + 11], xd = dv.getUint16(p + 12);
+        if (units === 1 && xd > 0) return xd;
+        if (units === 2 && xd > 0) return xd * 2.54;
+        return null;
+      }
+      if (marker === 0xda) return null;                                              // start of scan
+      p += 2 + len;
+    }
+  }
+  return null;
+}
+
+/** An image as a one-page PDF at its REAL size: the file's own resolution
+ *  when it declares one, else `fallbackDpi` (300, a print export). The plain
+ *  imageToPdf makes the page the pixel count in points (72 dpi), which is
+ *  right for art that is fitted into a cell and wrong for a sheet that has
+ *  to land on the bed 1:1. */
+export async function imageToPdfAtSize(bytes: Uint8Array, mime: string, fallbackDpi = 300): Promise<Uint8Array> {
+  const { PDFDocument } = await import('pdf-lib');
+  const doc = await PDFDocument.create();
+  const isJpg = /jpe?g/i.test(mime) || (bytes[0] === 0xff && bytes[1] === 0xd8);
+  const isPng = /png/i.test(mime) || (bytes[0] === 0x89 && bytes[1] === 0x50);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  let emb: any;
+  if (isJpg) emb = await doc.embedJpg(bytes);
+  else if (isPng) emb = await doc.embedPng(bytes);
+  else { const r = await rasterImageToPng(bytes, mime); emb = await doc.embedPng(r.png); }
+  const dpi = imageDpi(bytes) ?? fallbackDpi;
+  const w = (emb.width / dpi) * 72, h = (emb.height / dpi) * 72;
+  const pg = doc.addPage([w, h]);
+  pg.drawImage(emb, { x: 0, y: 0, width: w, height: h });
+  return doc.save();
+}
+
 export interface ReplicateExtra {
   bytes: Uint8Array;      // an additional image-PDF / vector PDF to drop into a cell
   page?: number;          // 1-based page within that file (default 1)

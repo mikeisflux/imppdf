@@ -2891,6 +2891,88 @@ function FlattenPanel({ s, up, sourceBytes, pageSizes = [], pageCount = 0 }: Pan
   );
 }
 
+/* ── Divinity Stickers ────────────────────────────────────────────────────── */
+function DivinityStickersPanel({ s, up, sourceBytes, pageSizes = [], pageCount = 0 }: PanelProps) {
+  const [rep, setRep] = useState<import('@/lib/imposition-toolkit/stickers').StickerReport | null | 'loading'>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const page = Math.min(Math.max(1, s.page ?? 1), Math.max(1, pageCount || 1));
+  const whiteBg = s.whiteBg !== false;
+  useEffect(() => {
+    if (!sourceBytes) { setRep(null); return; }
+    let dead = false; setRep('loading');
+    import('@/lib/imposition-toolkit/stickers')
+      .then(({ inspectStickerSheet }) => inspectStickerSheet(sourceBytes.slice(), { page, whiteBg }))
+      .then((r) => { if (!dead) setRep(r); })
+      .catch(() => { if (!dead) setRep(null); });
+    return () => { dead = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sourceBytes, pageCount, page, whiteBg]);
+  const r = rep && rep !== 'loading' ? rep : null;
+  const sz = pageSizes[page - 1];
+  const mmOf = (px: number) => r && sz ? (px / r.w) * (sz.wPt / 72 * 25.4) : 0;
+  const smallest = r && r.stickers.length ? r.stickers.reduce((a, b) => (a.areaPx < b.areaPx ? a : b)) : null;
+  async function download() {
+    if (!sourceBytes) return;
+    setBusy(true); setErr('');
+    try {
+      const { divinityStickersTiff } = await import('@/lib/imposition-toolkit/stickers');
+      const { downloadFile } = await import('@/lib/imposition-toolkit/impose');
+      const { tiff } = await divinityStickersTiff(sourceBytes.slice(), {
+        page, dpi: s.tiffDpi ?? 300, chokePx: s.chokePx ?? 3, varnish: !!s.varnish, whiteBg,
+      });
+      downloadFile(tiff, `divinity-stickers${pageCount > 1 ? `-p${page}` : ''}.tif`, 'image/tiff');
+    } catch (e) { setErr(e instanceof Error ? e.message : 'TIFF export failed.'); }
+    finally { setBusy(false); }
+  }
+  return (
+    <>
+      <div className="pe-note" style={{ marginBottom: 12 }}>
+        The sheet goes to the flatbed 1:1 with a <b>W1</b> white under-base laid under every sticker&apos;s exact shape, nothing between them. The page&apos;s white background is treated as transparent; a white sticker with a border keeps its white.
+      </div>
+      <Section label="// THIS SHEET" help="Read from the sheet before anything is done to it: the stickers are the connected areas of ink left once the background is gone. If the count is wrong, the background is not flat white or two stickers touch.">
+        {!sourceBytes ? <div className="pe-note">Add the sticker sheet (PDF, PNG or JPEG) to see what it carries.</div>
+          : rep === 'loading' ? <div className="pe-note">Reading…</div>
+          : !r ? <div className="pe-note">Could not read this sheet.</div>
+          : (
+            <div className="pe-note">
+              <b>{r.stickers.length} sticker{r.stickers.length === 1 ? '' : 's'} found</b>{sz ? ` on a ${(sz.wPt / 72 * 25.4).toFixed(0)} × ${(sz.hPt / 72 * 25.4).toFixed(0)} mm sheet` : ''}, {(r.coverageFrac * 100).toFixed(1)}% of it ink.
+              {smallest ? <> Smallest is {mmOf(smallest.w).toFixed(0)} × {mmOf(smallest.h).toFixed(0)} mm.</> : null}
+              {r.hadTransparency ? ' The file carries its own transparency.' : ' The file has no transparency of its own, so the white page is what gets knocked out.'}
+            </div>
+          )}
+        {pageCount > 1 && (
+          <div className="pe-row" style={{ gap: 8, alignItems: 'center', marginTop: 8 }}>
+            <span className="pe-label-sm">Sheet (page)</span>
+            <input className="pe-input" type="number" min={1} max={pageCount} value={page} onChange={(e) => up({ page: Math.min(pageCount, Math.max(1, Number(e.target.value) || 1)) })} style={{ width: 70 }} />
+            <span className="pe-note" style={{ margin: 0 }}>of {pageCount} — one TIFF per sheet</span>
+          </div>
+        )}
+      </Section>
+      <Section label="// PLATES" help="W1 follows each sticker's shape, choked a few pixels inside its edge so a hair of misregistration never shows a white halo. V1 is the sealant over the print, never choked.">
+        <Check icon="droplet" label="White page is transparent" sub="Flood from the sheet's edges through white: what it reaches is background and gets no ink; white inside a bordered sticker stays" checked={whiteBg} onChange={(v) => up({ whiteBg: v })} />
+        <Check icon="droplet" label="Gloss varnish (V1)" sub="Over every sticker, unchoked" checked={!!s.varnish} onChange={(v) => up({ varnish: v })} />
+        <div className="pe-row" style={{ gap: 8, alignItems: 'center', marginTop: 8 }}>
+          <span className="pe-label-sm">White choke</span>
+          <input className="pe-input" type="number" min={0} max={8} value={s.chokePx ?? 3} onChange={(e) => up({ chokePx: Math.max(0, Math.min(8, Number(e.target.value) || 0)) })} style={{ width: 60 }} />
+          <span className="pe-label-sm">px</span>
+          <span className="pe-label-sm" style={{ marginLeft: 12 }}>Resolution</span>
+          <select className="pe-select" value={s.tiffDpi ?? 300} onChange={(e) => up({ tiffDpi: Number(e.target.value) })} style={{ width: 120 }}>
+            {[300, 450, 600].map((d) => <option key={d} value={d}>{d} dpi</option>)}
+          </select>
+        </div>
+      </Section>
+      <Section label="// TIFF FOR THE FLATBED" help="Uncompressed, interleaved 8-bit RGB with the transparency and the W1 (white) and V1 (varnish) spot channels after it, Photoshop polarity (black = ink), sRGB-tagged — the same file the box and the pens use.">
+        <div className="pe-row" style={{ gap: 8, alignItems: 'center' }}>
+          <button className="pe-btn" onClick={download} disabled={busy || !sourceBytes}>{busy ? 'Rendering…' : 'Download TIFF'}</button>
+          {err ? <span className="pe-note" style={{ margin: 0, color: '#c0392b' }}>{err}</span> : null}
+        </div>
+        <div className="pe-note" style={{ marginTop: 8 }}>The preview shows the sheet as uploaded; the TIFF is what goes to the X600.</div>
+      </Section>
+    </>
+  );
+}
+
 /* ── Divinity Pens ─────────────────────────────────────────────────────────── */
 const PEN_JIG_FIELDS: { k: keyof import('@/lib/imposition-toolkit/fit/divinity-pens').PenJigSpec; label: string; help: string }[] = [
   { k: 'jigWMm', label: 'Jig width (along the pens)', help: 'The short side, stylus edge to stylus edge.' },
@@ -3775,6 +3857,7 @@ export function StepPanelBody(props: PanelProps & { type: StepType }) {
   if (type === 'pdfrepair') return <PdfRepairPanel {...props} />;
   if (type === 'mediafix') return <MediaFixPanel {...props} />;
   if (type === 'flatten') return <FlattenPanel {...props} />;
+  if (type === 'divinitystickers') return <DivinityStickersPanel {...props} />;
   if (type === 'divinitypens') return <DivinityPensPanel {...props} />;
   if (type === 'divinitycards') return <DivinityCardsPanel {...props} />;
   if (type === 'a4bizcards') return <BusinessCardsPanel {...props} />;

@@ -32,7 +32,7 @@ export type StepType =
   | 'collating' | 'omr' | 'gathering' | 'laymarks' | 'watermark' | 'pagenumbers'
   | 'stickers' | 'calendar' | 'insertpages' | 'mix' | 'nudge' | 'backdrop'
   | 'coloreffects' | 'colormanage' | 'barcode' | 'dimensions' | 'whitevarnish'
-  | 'braille' | 'editpdf' | 'pdfx' | 'fierybooklet' | 'fieryserial' | 'replicate' | 'indexcard' | 'artprint' | 'prooflabel' | 'removebg' | 'pbcover' | 'raisedmetal' | 'divinitybox' | 'pdfrepair' | 'mediafix' | 'divinitycards' | 'a4bizcards' | 'flatten' | 'divinitypens';
+  | 'braille' | 'editpdf' | 'pdfx' | 'fierybooklet' | 'fieryserial' | 'replicate' | 'indexcard' | 'artprint' | 'prooflabel' | 'removebg' | 'pbcover' | 'raisedmetal' | 'divinitybox' | 'pdfrepair' | 'mediafix' | 'divinitycards' | 'a4bizcards' | 'flatten' | 'divinitypens' | 'divinitystickers';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type StepSettings = Record<string, any>;
@@ -174,6 +174,12 @@ export function defaultSettings(type: StepType): StepSettings {
       return { text: '', perPen: false, font: 'Helvetica-Bold', color: '#ffffff', sizePt: 0,
         image: null, imagePos: 'left', imageFrac: 0.3, readToward: 'tip', align: 'center',
         whiteUnder: true, testGrid: false, jig: {} };
+    case 'divinitystickers':
+      /* A sticker sheet for the flatbed (stickers.ts): W1 under every sticker's
+         exact shape, the white page background knocked out from the edges,
+         out as the X600 TIFF. The step passes the sheet through untouched;
+         the TIFF comes from the panel's Download. */
+      return { page: 1, tiffDpi: 300, chokePx: 3, varnish: false, whiteBg: true };
     case 'flatten':
       /* Render every page flat and write it back as one image per page: no
          soft masks, groups, blend modes or wrapper XObjects can survive. 300
@@ -718,6 +724,7 @@ export async function runPipeline(bytes: Uint8Array, steps: WorkflowStep[], forE
         })).bytes;
         break;
       }
+      case 'divinitystickers': break;   // pass-through: the TIFF is built by the panel's Download
       case 'flatten': {
         const { flattenPdf } = await import('@/lib/imposition-toolkit/flatten');
         /* The PREVIEW re-renders on every change, so it flattens at screen
