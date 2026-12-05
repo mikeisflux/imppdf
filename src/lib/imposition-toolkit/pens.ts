@@ -303,7 +303,14 @@ export function pensPlanesFromRgba(
     const ra = rgba[p + 3]!;
     const a = ra >= 250 ? 255 : ra <= 5 ? 0 : ra;
     alpha[i] = a;
-    buf[q] = rgba[p]!; buf[q + 1] = rgba[p + 1]!; buf[q + 2] = rgba[p + 2]!; buf[q + 3] = a;
+    // No ink → RGB WHITE, not whatever the transparent canvas pixel held (0,0,0).
+    // The RIP's preview paints the color channels without the transparency,
+    // so black there showed as black patches over the sheet ("that doesn't
+    // look right"); and white is the safe value if a RIP ever ignored the
+    // alpha, since white RGB lays down no CMYK. W1/V1 still say nothing.
+    if (a === 0) { buf[q] = 255; buf[q + 1] = 255; buf[q + 2] = 255; }
+    else { buf[q] = rgba[p]!; buf[q + 1] = rgba[p + 1]!; buf[q + 2] = rgba[p + 2]!; }
+    buf[q + 3] = a;
   }
   const white = opts.white !== false, varnish = opts.varnish !== false;
   let w1: Uint8Array = alpha;

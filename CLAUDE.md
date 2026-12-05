@@ -339,6 +339,11 @@ by explicit owner instruction — do not "fix" it to combine pages.
   TIFF (rules 1–6, 10) through the same plane builder as the pens: W1 =
   alpha choked `chokePx` (default 3, as the box), V1 = alpha unchoked when
   varnish is on (default OFF), both inverted, nothing between the stickers.
+  **Every no-ink pixel (alpha 0) carries RGB WHITE** in the pens and sticker
+  TIFFs (`pensPlanesFromRgba`): the RIP's preview paints the color channels
+  without the transparency, so the transparent canvas's 0,0,0 showed as
+  black patches over the sheet, and white is the value that lays down no
+  CMYK even on a RIP that ignored the alpha.
   The step itself is a pass-through; the TIFF is the panel's Download. The
   editor's file picker now takes PNG/JPEG too (`imageToPdfAtSize`: the
   file's own pHYs / JFIF resolution, else 300 dpi) so a sheet lands 1:1 —

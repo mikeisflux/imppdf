@@ -111,7 +111,7 @@ test('pensPlanesFromRgba: W1/V1 mirror the alpha, inverted; W1 choked, V1 not; e
   assert.equal(spp, 6);
   const px = (x: number, y: number) => Array.from(buf.subarray((y * w + x) * spp, (y * w + x) * spp + 6));
   assert.deepEqual(px(20, 10), [255, 212, 0, 255, 0, 0], 'inside: full alpha (252 snapped to 255), W1 full ink (0), V1 full ink (0)');
-  assert.deepEqual(px(2, 2), [0, 0, 0, 0, 255, 255], 'empty: no color, no white, no varnish');
+  assert.deepEqual(px(2, 2), [255, 255, 255, 0, 255, 255], 'empty: RGB white (nothing for a RIP to print), alpha 0, no white, no varnish');
   assert.deepEqual(px(10, 10).slice(3), [255, 255, 0], 'edge pixel: alpha full, W1 choked away (255 = no ink), V1 still full');
   assert.deepEqual(px(12, 10).slice(3), [255, 0, 0], '2 px in: W1 back to full ink');
   assert.equal(px(30, 10)[5], 255 - 128, 'the soft edge keeps its own anti-aliasing in V1');
