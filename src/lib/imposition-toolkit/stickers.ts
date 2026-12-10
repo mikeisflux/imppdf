@@ -26,11 +26,10 @@ export interface StickerSheetOptions {
   chokePx?: number;       // W1 choke (default 3)
   varnish?: boolean;      // V1 plate (default ON: it is the first layer down on clear stock)
   whiteBg?: boolean;      // treat a white page background as transparent (default ON)
-  /** Reverse print on CLEAR stock (default ON): the sheet is printed on the
-   *  back of the film and viewed through it, so the whole sheet is MIRRORED
-   *  left-to-right. The X600 then lays varnish first (against the film),
-   *  color over it, and the white LAST on top as the backing — that order
-   *  is the RIP's print mode; the file carries the plates. */
+  /** Mirror the sheet left-to-right (default OFF — owner: "doesn't need to be
+   *  mirrored"). On for a reverse print on clear film viewed through the
+   *  back; the layer order (varnish, color, white as the backing) is the
+   *  RIP's print mode either way; the file carries the plates. */
   mirror?: boolean;
   /** Smallest blob counted as a sticker, as a fraction of the sheet (default 0.0005 = 0.05%). */
   minStickerFrac?: number;
@@ -174,7 +173,7 @@ export async function divinityStickersTiff(bytes: Uint8Array, opts: StickerSheet
   const { w, h, rgba } = await renderPage(bytes, opts.page ?? 1, dpi);
   if (opts.whiteBg !== false) knockoutWhiteBackground(rgba, w, h);
   const stickers = findStickers(rgba, w, h, opts.minStickerFrac ?? 0.0005).length;
-  if (opts.mirror !== false) mirrorRgba(rgba, w, h);
+  if (opts.mirror === true) mirrorRgba(rgba, w, h);
   const { buf } = pensPlanesFromRgba(rgba, w, h, { chokePx: opts.chokePx ?? 3, varnish: opts.varnish !== false, white: true });
   const { encodeRgbSpotTiff } = await import('./tiff.ts');
   const { srgbProfile } = await import('./srgb-profile.ts');
@@ -188,8 +187,8 @@ export async function divinityStickersTiff(bytes: Uint8Array, opts: StickerSheet
  * whose channels are EXACTLY R, G, B, W1, V1 — no transparency channel
  * (owner: "the only channels in the file should be rgb r g b w1 and v1 and
  * it needs to be in every one") — each carrying ink in only its own layer,
- * all mirrored, identical pixel size, numbered in print order for clear
- * stock:
+ * identical pixel size (mirrored only when asked), numbered in print order
+ * for clear stock:
  *   1-varnish  RGB white, V1 = the varnish plate, W1 empty
  *   2-color    RGB art composited over white, W1 and V1 empty
  *   3-white    RGB white, W1 = the white plate (choked), V1 empty
@@ -226,7 +225,7 @@ export function stickerLayerPlanes(
   return { spp, varnish, color, white };
 }
 
-/** The three files, mirrored for clear stock unless `mirror` is false. Browser only. */
+/** The three files; mirrored only when `mirror` is on. Browser only. */
 export async function divinityStickersLayers(
   bytes: Uint8Array, opts: StickerSheetOptions & { baseName?: string } = {},
 ): Promise<{ files: StickerLayer[]; stickers: number; w: number; h: number }> {
@@ -234,7 +233,7 @@ export async function divinityStickersLayers(
   const { w, h, rgba } = await renderPage(bytes, opts.page ?? 1, dpi);
   if (opts.whiteBg !== false) knockoutWhiteBackground(rgba, w, h);
   const stickers = findStickers(rgba, w, h, opts.minStickerFrac ?? 0.0005).length;
-  if (opts.mirror !== false) mirrorRgba(rgba, w, h);
+  if (opts.mirror === true) mirrorRgba(rgba, w, h);
   const planes = stickerLayerPlanes(rgba, w, h, { chokePx: opts.chokePx ?? 3 });
   const { encodeRgbSpotTiff } = await import('./tiff.ts');
   const { srgbProfile } = await import('./srgb-profile.ts');

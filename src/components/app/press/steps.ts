@@ -32,7 +32,7 @@ export type StepType =
   | 'collating' | 'omr' | 'gathering' | 'laymarks' | 'watermark' | 'pagenumbers'
   | 'stickers' | 'calendar' | 'insertpages' | 'mix' | 'nudge' | 'backdrop'
   | 'coloreffects' | 'colormanage' | 'barcode' | 'dimensions' | 'whitevarnish'
-  | 'braille' | 'editpdf' | 'pdfx' | 'fierybooklet' | 'fieryserial' | 'replicate' | 'indexcard' | 'artprint' | 'prooflabel' | 'removebg' | 'pbcover' | 'raisedmetal' | 'divinitybox' | 'pdfrepair' | 'mediafix' | 'divinitycards' | 'a4bizcards' | 'flatten' | 'divinitypens' | 'divinitystickers';
+  | 'braille' | 'editpdf' | 'pdfx' | 'fierybooklet' | 'fieryserial' | 'replicate' | 'indexcard' | 'artprint' | 'prooflabel' | 'removebg' | 'pbcover' | 'raisedmetal' | 'divinitybox' | 'pdfrepair' | 'mediafix' | 'divinitycards' | 'a4bizcards' | 'flatten' | 'divinitypens' | 'divinitystickers' | 'divinitylighters';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type StepSettings = Record<string, any>;
@@ -174,12 +174,19 @@ export function defaultSettings(type: StepType): StepSettings {
       return { text: '', perPen: false, font: 'Helvetica-Bold', color: '#ffffff', sizePt: 0,
         image: null, imagePos: 'left', imageFrac: 0.3, readToward: 'tip', align: 'center',
         whiteUnder: true, testGrid: false, jig: {} };
+    case 'divinitylighters':
+      /* The lighter-case jig (fit/divinity-lighters.ts): art cover-fitted and
+         clipped to every rounded face, text over it, W1 under. Face figures
+         come from LIGHTER_DEFAULTS unless typed here; the test grid hones them. */
+      return { image: null, fit: 'cover', text: '', perFace: false, font: 'Helvetica-Bold', color: '#ffffff', sizePt: 0,
+        textPos: 'bottom', textVertical: false, fillColor: null, whiteUnder: true, testGrid: false, spec: {},
+        tiffDpi: 300, chokePx: 3, varnish: true, varnishFace: false };
     case 'divinitystickers':
       /* A sticker sheet for the flatbed (stickers.ts): W1 under every sticker's
          exact shape, the white page background knocked out from the edges,
          out as the X600 TIFF. The step passes the sheet through untouched;
          the TIFF comes from the panel's Download. */
-      return { page: 1, tiffDpi: 300, chokePx: 3, varnish: true, whiteBg: true, mirror: true };
+      return { page: 1, tiffDpi: 300, chokePx: 3, varnish: true, whiteBg: true, mirror: false };
     case 'flatten':
       /* Render every page flat and write it back as one image per page: no
          soft masks, groups, blend modes or wrapper XObjects can survive. 300
@@ -721,6 +728,19 @@ export async function runPipeline(bytes: Uint8Array, steps: WorkflowStep[], forE
           readToward: s.readToward ?? 'tip', align: s.align ?? 'center', turnB: s.turnB !== false,
           whiteUnder: s.whiteUnder !== false, testGrid: !!s.testGrid,
           bed: s.bed ?? null,
+        })).bytes;
+        break;
+      }
+      case 'divinitylighters': {
+        // Self-contained like the pens: builds from the step's own art and text.
+        const { imposeDivinityLighters } = await import('@/lib/imposition-toolkit/lighters');
+        const img = s.image as { bytes?: Uint8Array; name?: string } | null;
+        b = (await imposeDivinityLighters({
+          spec: s.spec ?? {}, image: img?.bytes ? { bytes: img.bytes, name: img.name } : null,
+          fit: s.fit === 'contain' ? 'contain' : 'cover', text: s.text ?? '', perFace: !!s.perFace,
+          font: s.font ?? 'Helvetica-Bold', color: s.color ?? '#ffffff', sizePt: s.sizePt ?? 0,
+          textPos: s.textPos ?? 'bottom', textVertical: !!s.textVertical, fillColor: s.fillColor ?? null,
+          whiteUnder: s.whiteUnder !== false, testGrid: !!s.testGrid, bed: s.bed ?? null,
         })).bytes;
         break;
       }

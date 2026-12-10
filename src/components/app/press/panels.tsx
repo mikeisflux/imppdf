@@ -2920,7 +2920,7 @@ function DivinityStickersPanel({ s, up, sourceBytes, pageSizes = [], pageCount =
       const { downloadFile } = await import('@/lib/imposition-toolkit/impose');
       const { zipStore } = await import('@/lib/imposition-toolkit/zip');
       const { files } = await divinityStickersLayers(sourceBytes.slice(), {
-        page, dpi: s.tiffDpi ?? 300, chokePx: s.chokePx ?? 3, whiteBg, mirror: s.mirror !== false,
+        page, dpi: s.tiffDpi ?? 300, chokePx: s.chokePx ?? 3, whiteBg, mirror: !!s.mirror,
         baseName: `divinity-stickers${pageCount > 1 ? `-p${page}` : ''}`,
       });
       downloadFile(zipStore(files), `divinity-stickers${pageCount > 1 ? `-p${page}` : ''}-layers.zip`, 'application/zip');
@@ -2934,7 +2934,7 @@ function DivinityStickersPanel({ s, up, sourceBytes, pageSizes = [], pageCount =
       const { divinityStickersTiff } = await import('@/lib/imposition-toolkit/stickers');
       const { downloadFile } = await import('@/lib/imposition-toolkit/impose');
       const { tiff } = await divinityStickersTiff(sourceBytes.slice(), {
-        page, dpi: s.tiffDpi ?? 300, chokePx: s.chokePx ?? 3, varnish: s.varnish !== false, whiteBg, mirror: s.mirror !== false,
+        page, dpi: s.tiffDpi ?? 300, chokePx: s.chokePx ?? 3, varnish: s.varnish !== false, whiteBg, mirror: !!s.mirror,
       });
       downloadFile(tiff, `divinity-stickers${pageCount > 1 ? `-p${page}` : ''}.tif`, 'image/tiff');
     } catch (e) { setErr(e instanceof Error ? e.message : 'TIFF export failed.'); }
@@ -2966,7 +2966,7 @@ function DivinityStickersPanel({ s, up, sourceBytes, pageSizes = [], pageCount =
       </Section>
       <Section label="// PLATES" help="W1 follows each sticker's shape, choked a few pixels inside its edge so a hair of misregistration never shows a white halo. V1 is the sealant over the print, never choked.">
         <Check icon="droplet" label="White page is transparent" sub="Flood from the sheet's edges through white: what it reaches is background and gets no ink; white inside a bordered sticker stays" checked={whiteBg} onChange={(v) => up({ whiteBg: v })} />
-        <Check icon="flip" label="Mirror for clear stock (reverse print)" sub="Printed on the back of the film and viewed through it, so the whole sheet is mirrored left-to-right. Untick for stock printed face-up." checked={s.mirror !== false} onChange={(v) => up({ mirror: v })} />
+        <Check icon="flip" label="Mirror the sheet" sub="Off: the file is the sheet as you see it. Tick only for a reverse print on clear film viewed through the back." checked={!!s.mirror} onChange={(v) => up({ mirror: v })} />
         <Check icon="droplet" label="Gloss varnish (V1)" sub="The first layer down on clear stock, against the film; unchoked" checked={s.varnish !== false} onChange={(v) => up({ varnish: v })} />
         <div className="pe-row" style={{ gap: 8, alignItems: 'center', marginTop: 8 }}>
           <span className="pe-label-sm">White choke</span>
@@ -2978,7 +2978,7 @@ function DivinityStickersPanel({ s, up, sourceBytes, pageSizes = [], pageCount =
           </select>
         </div>
       </Section>
-      <Section label="// THREE LAYER FILES" help="Three TIFFs whose channels are exactly RGB, R, G, B, W1 and V1 — no transparency channel — identical pixel size, all mirrored, each carrying ink in only its own layer, numbered in print order: 1 varnish (V1 only — first down, against the clear film), 2 color (RGB only), 3 white (W1 only, choked — last, the backing). The RGB of the varnish and white files is white, so they lay down no color.">
+      <Section label="// THREE LAYER FILES" help="Three TIFFs whose channels are exactly RGB, R, G, B, W1 and V1 — no transparency channel — identical pixel size, each carrying ink in only its own layer, numbered in print order: 1 varnish (V1 only — first down, against the clear film), 2 color (RGB only), 3 white (W1 only, choked — last, the backing). The RGB of the varnish and white files is white, so they lay down no color.">
         <div className="pe-row" style={{ gap: 8, alignItems: 'center' }}>
           <button className="pe-btn" onClick={downloadLayers} disabled={busy || !sourceBytes}>{busy ? 'Rendering…' : 'Download 3 layer TIFFs (zip)'}</button>
           {err ? <span className="pe-note" style={{ margin: 0, color: '#c0392b' }}>{err}</span> : null}
@@ -3189,6 +3189,193 @@ function DivinityPensPanel(p: PanelProps) {
           <span style={{ width: 24 }} />
         </div>
         {Object.keys(jig).length > 0 && <button className="pe-chipbtn" onClick={() => up({ jig: {} })}><Ic name="undo" size={12} /> Back to the measured figures</button>}
+        {problems.length > 0 && <div className="pe-gang-warn" style={{ marginTop: 8 }}>{problems.map((m) => <div key={m}>⚠ {m}</div>)}</div>}
+        <div style={{ marginTop: 10 }}>
+          <Check icon="resize" label="Place the jig on a bed" sub="Page = the bed; the jig sits at the offset from its top-left corner" checked={!!s.bed} onChange={(v) => up({ bed: v ? { wMm: 600, hMm: 450, jigXMm: 0, jigYMm: 0 } : null })} />
+          {s.bed && (
+            <div className="pe-grid2" style={{ marginTop: 6 }}>
+              {([['wMm', 'Bed width'], ['hMm', 'Bed height'], ['jigXMm', 'Jig X'], ['jigYMm', 'Jig Y']] as const).map(([k, label]) => (
+                <div key={k} className="pe-field-col"><span className="pe-label-sm">{label} (mm)</span>
+                  <input className="pe-input" type="number" step={0.5} value={(s.bed as Record<string, number>)[k] ?? 0} onChange={(e) => up({ bed: { ...(s.bed as Record<string, number>), [k]: Number(e.target.value) || 0 } })} /></div>
+              ))}
+            </div>
+          )}
+        </div>
+      </Section>
+    </>
+  );
+}
+
+/* ── Divinity Lighter Case ─────────────────────────────────────────────────── */
+const LIGHTER_FIELDS: { k: keyof import('@/lib/imposition-toolkit/fit/divinity-lighters').LighterSpec; label: string; help: string; int?: boolean }[] = [
+  { k: 'faceWMm', label: 'Face width', help: 'Across the case, edge to edge.' },
+  { k: 'faceHMm', label: 'Face height', help: 'Down the case, edge to edge.' },
+  { k: 'radiusMm', label: 'Corner radius', help: 'The art is clipped to it.' },
+  { k: 'insetMm', label: 'Safe inset', help: 'How far inside the metal edge the print stops.' },
+  { k: 'cols', label: 'Columns', help: 'Cases across the jig.', int: true },
+  { k: 'rows', label: 'Rows', help: 'Cases down the jig.', int: true },
+  { k: 'pitchXMm', label: 'Column pitch', help: 'Face left edge to the next face left edge.' },
+  { k: 'pitchYMm', label: 'Row pitch', help: 'Face top edge to the next face top edge.' },
+  { k: 'originXMm', label: 'First face from the left', help: 'Its left edge from the jig edge.' },
+  { k: 'originYMm', label: 'First face from the top', help: 'Its top edge from the jig edge.' },
+  { k: 'jigWMm', label: 'Jig width', help: 'The page.' },
+  { k: 'jigLMm', label: 'Jig length', help: 'The page.' },
+];
+
+function DivinityLightersPanel(p: PanelProps) {
+  const { s, up, onLoadSource, sourceBytes } = p;
+  const [geo, setGeo] = useState<typeof import('@/lib/imposition-toolkit/fit/divinity-lighters') | null>(null);
+  useEffect(() => { import('@/lib/imposition-toolkit/fit/divinity-lighters').then(setGeo).catch(() => setGeo(null)); }, []);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const sp = (s.spec ?? {}) as Record<string, number>;
+  const spec = geo ? { ...geo.LIGHTER_DEFAULTS, ...sp } : null;
+  const problems = geo && spec ? geo.lighterProblems(spec) : [];
+  const faces = geo && spec ? geo.lighterFaces(spec).length : 1;
+  const img = s.image as { name?: string; bytes?: Uint8Array } | null | undefined;
+  const hasContent = !!(String(s.text ?? '').trim() || img?.bytes || s.fillColor);
+  // Self-arm: this tool builds from its own art and text, not a working file.
+  const armed = useRef(false);
+  useEffect(() => {
+    if (armed.current || sourceBytes || !hasContent) return;
+    armed.current = true;
+    import('pdf-lib').then(async ({ PDFDocument }) => {
+      const d = await PDFDocument.create(); d.addPage([81 * 72 / 25.4, 105 * 72 / 25.4]);
+      onLoadSource?.(new Uint8Array(await d.save()), 'divinity-lighter-case');
+    }).catch(() => { armed.current = false; });
+  }, [sourceBytes, hasContent, onLoadSource]);
+  const pickArt = () => {
+    const inp = document.createElement('input');
+    inp.type = 'file'; inp.accept = 'image/png,image/jpeg,application/pdf';
+    inp.onchange = async () => {
+      const f = inp.files?.[0]; if (!f) return;
+      up({ image: { name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) } });
+    };
+    inp.click();
+  };
+  const hex = /^#[0-9a-f]{6}$/i.test(String(s.color ?? '')) ? String(s.color) : '#ffffff';
+  const fillHex = /^#[0-9a-f]{6}$/i.test(String(s.fillColor ?? '')) ? String(s.fillColor) : '#000000';
+  const lineCount = String(s.text ?? '').split('\n').map((l) => l.trim()).filter(Boolean).length;
+  const dpi = s.tiffDpi ?? 300;
+  async function download() {
+    setBusy(true); setErr('');
+    try {
+      const { divinityLightersTiff } = await import('@/lib/imposition-toolkit/lighters');
+      const { downloadFile } = await import('@/lib/imposition-toolkit/impose');
+      const tiff = await divinityLightersTiff({
+        spec: s.spec ?? {}, image: img?.bytes ? { bytes: img.bytes, name: img.name } : null,
+        fit: s.fit === 'contain' ? 'contain' : 'cover', text: s.text ?? '', perFace: !!s.perFace,
+        font: s.font ?? 'Helvetica-Bold', color: s.color ?? '#ffffff', sizePt: s.sizePt ?? 0,
+        textPos: s.textPos ?? 'bottom', textVertical: !!s.textVertical, fillColor: s.fillColor ?? null,
+        bed: s.bed ?? null, dpi, chokePx: s.chokePx ?? 3, varnish: s.varnish !== false, varnishFace: !!s.varnishFace,
+      });
+      downloadFile(tiff, 'divinity-lighter-case.tif', 'image/tiff');
+    } catch (e) { setErr(e instanceof Error ? e.message : 'TIFF export failed.'); }
+    finally { setBusy(false); }
+  }
+  return (
+    <>
+      <div className="pe-note" style={{ marginBottom: 12 }}>
+        The lighter-case jig on the flatbed, 1:1: <b>{spec ? `${spec.jigWMm} × ${spec.jigLMm} mm` : '81 × 105 mm'}</b>, {faces} case{faces === 1 ? '' : 's'}, each face <b>{spec ? `${spec.faceWMm} × ${spec.faceHMm} mm` : '61 × 85 mm'}</b> with {spec ? spec.radiusMm : 8} mm corners. The art is fitted to the face and clipped to its corners, the text goes over it, and the metal shows wherever there is no ink.
+      </div>
+      <Section label="// ART" help="PNG, JPEG or a one-page PDF, the same on every face. Cover fills the face and clips what hangs over; Contain shows the whole image inside it.">
+        {img?.bytes
+          ? <div className="pe-row" style={{ gap: 8, alignItems: 'center' }}><span className="pe-note" style={{ margin: 0, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>✓ {img.name}</span><button className="pe-chipbtn" onClick={pickArt}>Replace</button><button className="pe-chipbtn" onClick={() => up({ image: null })}>Remove</button></div>
+          : <button className="pe-btn" onClick={pickArt}>Upload art…</button>}
+        <div className="pe-row" style={{ gap: 8, alignItems: 'center', marginTop: 8 }}>
+          <span className="pe-label-sm" style={{ width: 60 }}>Fit</span>
+          <select className="pe-select" value={s.fit === 'contain' ? 'contain' : 'cover'} onChange={(e) => up({ fit: e.target.value })} style={{ width: 170 }}>
+            <option value="cover">Cover the face</option>
+            <option value="contain">Fit inside the face</option>
+          </select>
+        </div>
+        <Check icon="droplet" label="Fill the face with a color" sub="A solid color under the art and text, edge to edge inside the inset" checked={!!s.fillColor} onChange={(v) => up({ fillColor: v ? '#000000' : null })} />
+        {s.fillColor && (
+          <div className="pe-row" style={{ gap: 8, alignItems: 'center', marginTop: 4 }}>
+            <span className="pe-label-sm" style={{ width: 60 }}>Fill</span>
+            <input type="color" value={fillHex} onChange={(e) => up({ fillColor: e.target.value })} style={{ width: 44, height: 30, padding: 0, border: '1px solid var(--pe-line)', borderRadius: 6, background: 'none' }} aria-label="Fill color" />
+            <input className="pe-input" value={s.fillColor ?? ''} onChange={(e) => up({ fillColor: e.target.value })} style={{ width: 100 }} />
+          </div>
+        )}
+      </Section>
+      <Section label="// TEXT" help="Lines stack on the face. Tick 'one line per case' to give each case its own: lines go to A1, A2, … across the first row, then B1 …; a short list repeats.">
+        <textarea className="pe-input" rows={3} value={s.text ?? ''} onChange={(e) => up({ text: e.target.value })}
+          placeholder={'DIVINITY\nCOMICS'} style={{ width: '100%', resize: 'vertical', fontFamily: 'inherit' }} />
+        <Check icon="list" label="One line per case" sub={s.perFace ? `${lineCount} line${lineCount === 1 ? '' : 's'} for ${faces} case${faces === 1 ? '' : 's'}` : 'Off: every line prints on every case'}
+          checked={!!s.perFace} onChange={(v) => up({ perFace: v })} />
+        <div className="pe-row" style={{ gap: 8, alignItems: 'center', marginTop: 8 }}>
+          <span className="pe-label-sm" style={{ width: 60 }}>Font</span>
+          <select className="pe-select" value={s.font ?? 'Helvetica-Bold'} onChange={(e) => up({ font: e.target.value })} style={{ flex: 1 }}>
+            <option value="Helvetica-Bold">Helvetica Bold</option>
+            <option value="Helvetica">Helvetica</option>
+            <option value="Times-Bold">Times Bold</option>
+            <option value="Times-Roman">Times</option>
+            <option value="Courier-Bold">Courier Bold</option>
+          </select>
+        </div>
+        <div className="pe-row" style={{ gap: 8, alignItems: 'center', marginTop: 8 }}>
+          <span className="pe-label-sm" style={{ width: 60 }}>Color</span>
+          <input type="color" value={hex} onChange={(e) => up({ color: e.target.value })} style={{ width: 44, height: 30, padding: 0, border: '1px solid var(--pe-line)', borderRadius: 6, background: 'none' }} aria-label="Text color" />
+          <input className="pe-input" value={s.color ?? '#ffffff'} onChange={(e) => up({ color: e.target.value })} style={{ width: 100 }} />
+          <span className="pe-row" style={{ gap: 4 }}>
+            {['#ffffff', '#000000', '#ff4f1f', '#ffd400', '#00b4e6', '#e6007e'].map((c) => (
+              <button key={c} className="pe-chipbtn" title={c} onClick={() => up({ color: c })}
+                style={{ width: 18, height: 18, padding: 0, borderRadius: 9, background: c, border: '1px solid var(--pe-line)' }} aria-label={`Use ${c}`} />
+            ))}
+          </span>
+        </div>
+        <div className="pe-row" style={{ gap: 8, alignItems: 'center', marginTop: 8 }}>
+          <span className="pe-label-sm" style={{ width: 60 }}>Size</span>
+          <select className="pe-select" value={s.sizePt ? 'pt' : 'auto'} onChange={(e) => up({ sizePt: e.target.value === 'auto' ? 0 : 18 })} style={{ width: 130 }}>
+            <option value="auto">Fit the face</option>
+            <option value="pt">Fixed</option>
+          </select>
+          {s.sizePt ? <><input className="pe-input" type="number" min={4} max={120} step={0.5} value={s.sizePt} onChange={(e) => up({ sizePt: Math.max(4, Number(e.target.value) || 18) })} style={{ width: 70 }} /><span className="pe-label-sm">pt</span></> : null}
+          <span className="pe-label-sm" style={{ marginLeft: 8 }}>Place</span>
+          <select className="pe-select" value={s.textPos ?? 'bottom'} onChange={(e) => up({ textPos: e.target.value })} style={{ width: 110 }}>
+            <option value="top">Top</option>
+            <option value="middle">Middle</option>
+            <option value="bottom">Bottom</option>
+          </select>
+        </div>
+        <Check icon="rotate" label="Text up the long side" sub="Turned 90° to read from the bottom of the case to the top" checked={!!s.textVertical} onChange={(v) => up({ textVertical: v })} />
+      </Section>
+      <Section label="// PLATES" help="W1 is the white under everything, choked a few pixels inside the ink so a hair of misregistration never shows a white edge on the metal. V1 is the varnish over everything, never choked.">
+        <Check icon="droplet" label="White under-base (W1)" sub="In the PDF too, as a real spot plate under every mark" checked={s.whiteUnder !== false} onChange={(v) => up({ whiteUnder: v })} />
+        <Check icon="droplet" label="Gloss varnish (V1)" sub="Over every mark, unchoked — the top coat" checked={s.varnish !== false} onChange={(v) => up({ varnish: v })} />
+        {s.varnish !== false && <Check icon="grid" label="Varnish the whole face" sub="One uniform coat over the full rounded face, bare metal included — not only where the ink is" checked={!!s.varnishFace} onChange={(v) => up({ varnishFace: v })} />}
+        <div className="pe-row" style={{ gap: 8, alignItems: 'center', marginTop: 8 }}>
+          <span className="pe-label-sm">White choke</span>
+          <input className="pe-input" type="number" min={0} max={8} value={s.chokePx ?? 3} onChange={(e) => up({ chokePx: Math.max(0, Math.min(8, Number(e.target.value) || 0)) })} style={{ width: 60 }} />
+          <span className="pe-label-sm">px</span>
+          <span className="pe-label-sm" style={{ marginLeft: 12 }}>Resolution</span>
+          <select className="pe-select" value={dpi} onChange={(e) => up({ tiffDpi: Number(e.target.value) })} style={{ width: 120 }}>
+            {[300, 450, 600].map((d) => <option key={d} value={d}>{d} dpi</option>)}
+          </select>
+        </div>
+        <Check icon="grid" label="Test grid" sub="Outline every face and its inset with its label — print it on the jig and read where the outlines land against the metal" checked={!!s.testGrid} onChange={(v) => up({ testGrid: v })} />
+      </Section>
+      <Section label="// TIFF FOR THE FLATBED" help="One file, the same as the box: uncompressed, interleaved 8-bit RGB with the transparency and the W1 (white) and V1 (varnish) spot channels after it, Photoshop polarity (black = ink). Not mirrored — the case is printed face-up.">
+        <div className="pe-row" style={{ gap: 8, alignItems: 'center' }}>
+          <button className="pe-btn" onClick={download} disabled={busy || !hasContent}>{busy ? 'Rendering…' : 'Download TIFF'}</button>
+          {err ? <span className="pe-note" style={{ margin: 0, color: '#c0392b' }}>{err}</span> : null}
+        </div>
+        <div className="pe-note" style={{ marginTop: 8 }}>
+          The PDF download is the layout for checking; <b>this TIFF is what goes to the X600</b>: white on the bottom, color, varnish on top.
+        </div>
+      </Section>
+      <Section label="// JIG" help="Measured off the photo against a steel rule, so each figure is ±1 mm. Hone with the test grid: an outline that lands 1 mm left of the metal edge on every case means the first face is 1 mm too far left, so add it here. Blank fields use the measured defaults.">
+        {LIGHTER_FIELDS.map((f) => (
+          <div key={f.k} className="pe-row" style={{ gap: 8, alignItems: 'center', marginBottom: 6 }} title={f.help}>
+            <span className="pe-label-sm" style={{ flex: 1 }}>{f.label}</span>
+            <input className="pe-input" type="number" step={f.int ? 1 : 0.5} min={f.int ? 1 : undefined}
+              value={sp[f.k] ?? ''} placeholder={geo ? String(geo.LIGHTER_DEFAULTS[f.k]) : ''}
+              onChange={(e) => { const v = e.target.value; const next = { ...sp }; if (v === '') delete next[f.k]; else next[f.k] = Number(v); up({ spec: next }); }}
+              style={{ width: 84 }} />
+            <span className="pe-label-sm" style={{ width: 24 }}>{f.int ? '' : 'mm'}</span>
+          </div>
+        ))}
+        {Object.keys(sp).length > 0 && <button className="pe-chipbtn" onClick={() => up({ spec: {} })}><Ic name="undo" size={12} /> Back to the measured figures</button>}
         {problems.length > 0 && <div className="pe-gang-warn" style={{ marginTop: 8 }}>{problems.map((m) => <div key={m}>⚠ {m}</div>)}</div>}
         <div style={{ marginTop: 10 }}>
           <Check icon="resize" label="Place the jig on a bed" sub="Page = the bed; the jig sits at the offset from its top-left corner" checked={!!s.bed} onChange={(v) => up({ bed: v ? { wMm: 600, hMm: 450, jigXMm: 0, jigYMm: 0 } : null })} />
@@ -3881,6 +4068,7 @@ export function StepPanelBody(props: PanelProps & { type: StepType }) {
   if (type === 'flatten') return <FlattenPanel {...props} />;
   if (type === 'divinitystickers') return <DivinityStickersPanel {...props} />;
   if (type === 'divinitypens') return <DivinityPensPanel {...props} />;
+  if (type === 'divinitylighters') return <DivinityLightersPanel {...props} />;
   if (type === 'divinitycards') return <DivinityCardsPanel {...props} />;
   if (type === 'a4bizcards') return <BusinessCardsPanel {...props} />;
   if (type === 'raisedmetal') return <RaisedMetalPanel {...props} />;

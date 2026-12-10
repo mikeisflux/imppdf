@@ -22,6 +22,7 @@ const PLUGIN_TO_PRESS_OP: Record<string, string> = {
   flatten: 'flatten',
   divinitypens: 'divinitypens',
   divinitystickers: 'divinitystickers',
+  divinitylighters: 'divinitylighters',
 };
 
 interface Entitlement {

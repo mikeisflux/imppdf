@@ -344,11 +344,11 @@ by explicit owner instruction — do not "fix" it to combine pages.
   without the transparency, so the transparent canvas's 0,0,0 showed as
   black patches over the sheet, and white is the value that lays down no
   CMYK even on a RIP that ignored the alpha.
-  **Stickers are REVERSE-PRINTED on clear stock** (owner): the sheet is
-  printed on the back of the film and viewed through it, so the TIFF is
-  MIRRORED left-to-right (`mirror`, default ON; off for face-up stock), and
-  the X600 lays varnish first against the film, then color, then the WHITE
-  LAST on top as the backing — so V1 defaults ON here. That order is the
+  **The sticker sheet is NOT mirrored** (owner, 2026-12-10: "doesn't need
+  to be mirrored") — `mirror` stays on the switch, default OFF, for a
+  reverse print on clear film viewed through the back. The X600 lays
+  varnish first, then color, then the WHITE LAST on top as the backing — so
+  V1 defaults ON here. That order is the
   RIP's print mode; a TIFF carries plates, not print order, and the
   channel order (rule 2) never changes. **The shop's flatbed is a Chinese
   UV printer driven through PrintExp, which takes a multi-layer job as
@@ -358,7 +358,7 @@ by explicit owner instruction — do not "fix" it to combine pages.
   "the only channels in the file should be rgb r g b w1 and v1 and it needs
   to be in every one"; rules 1, 3–6 hold, the alpha of rule 2 is left out
   here and "no ink" is white RGB plus empty spots), identical
-  pixel size, all mirrored, each carrying ink in ONLY its own layer,
+  pixel size, each carrying ink in ONLY its own layer,
   numbered in print order — 1-varnish (RGB white, V1 = the plate, W1
   empty), 2-color (the art, W1 and V1 empty), 3-white (RGB white, W1 = the
   choked plate, V1 empty) — zipped. **Plain RGB masks (black where the ink
@@ -371,6 +371,30 @@ by explicit owner instruction — do not "fix" it to combine pages.
   file's own pHYs / JFIF resolution, else 300 dpi) so a sheet lands 1:1 —
   the plain `imageToPdf` (page = pixels in points, 72 dpi) stays for art
   that is fitted into a cell.
+- **Divinity Lighter Case** (`lighters.ts`, geometry in `fit/divinity-lighters.ts`,
+  step `divinitylighters`) is a brushed-metal lighter case printed FACE-UP on
+  the UV flatbed. **Face 61 × 85 mm, 8 mm corner radius, 1 mm safe inset**,
+  read off the owner's photo against a steel rule (2026-12-10), so ±1 mm and
+  editable on the step; the TEST GRID outlines every face and its inset with
+  a label (A1, A2 … B1 …) for honing against the metal, the same rule as the
+  pens and cards. Cases sit in a grid (`cols` × `rows` at `pitchXMm` /
+  `pitchYMm` from `originXMm`, `originYMm`) on a jig page 1:1 (default one
+  case at 10, 10 on 81 × 105), or on a bed with the jig offset. The art
+  (PNG/JPEG/one-page PDF) is COVER-fitted (or contained) into the face minus
+  the inset and CLIPPED to the rounded corners; text (lines stack, or one
+  line per case) goes over it in the chosen color, upright or turned 90° up
+  the long side; an optional fill color floods the face. Where there is no
+  ink the metal shows. W1 is a REAL plate in the PDF (rule 8: the same glyphs
+  in Separation W1, a PNG's alpha plane, the fill's shape). **The flatbed
+  file is ONE TIFF, as the box** (owner: "varnish layer will be uniform and
+  go on top so I think we only need one file. Regular white on bottom") —
+  `divinityLightersTiff`: rendered with a transparent background so the alpha
+  is the coverage, R,G,B,A,W1,V1 per rules 1–6 and 10, W1 = alpha choked
+  `chokePx` (default 3) under everything, V1 = alpha unchoked over
+  everything, or with **`varnishFace`** (default OFF) the whole rounded face
+  as one uniform coat, bare metal included — the face mask is a second
+  render of the faces alone (`facesOnly`), never a rectangle. **NOT
+  mirrored**: the case is printed as it is seen. No layer files.
 - **Flatten for Print** (`flatten.ts`, step `flatten`) is the one flattening
   nothing survives: every page is rendered by pdf.js exactly as Acrobat shows
   it and written back as ONE opaque image per page (300 dpi JPEG 92 default,
