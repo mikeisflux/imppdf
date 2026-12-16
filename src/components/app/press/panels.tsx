@@ -339,7 +339,7 @@ function NUpPanel(p: PanelProps & { kind: 'cards' | 'grid' | 'cutstack' | 'perfe
       {p.type === 'perfectbound' && (
         <Section label="// BOOK SIZE" help="The finished trim size of the book. Picking one re-runs the fit for the current sheet — the columns/rows below are clamped to what actually fits once trim marks and bleed are reserved.">
           <div className="pe-row" style={{ gap: 8, flexWrap: 'wrap' }}>
-            {([[6, 9, 'US trade 6×9'], [5.5, 8.5, 'Digest 5.5×8.5'], [5, 8, '5×8'], [6.14, 9.21, 'Royal 6.14×9.21'], [6.625, 10.25, 'Comic TPB 6.625×10.25'], [7, 10, '7×10'], [8.5, 11, 'Letter 8.5×11']] as [number, number, string][]).map(([tw, th, label]) => (
+            {([[6, 9, 'US trade 6×9'], [5.5, 8.5, 'Digest 5.5×8.5'], [5, 8, '5×8'], [6.14, 9.21, 'Royal 6.14×9.21'], [6.625, 10.25, 'Comic TPB 6.625×10.25'], [7, 10, '7×10'], [8, 10.5, 'Magazine 8×10.5'], [8.5, 11, 'Letter 8.5×11']] as [number, number, string][]).map(([tw, th, label]) => (
               <button key={label} className="pe-btn"
                 style={pickStyle(Math.abs((s.cellWIn ?? 0) - tw) < 0.01 && Math.abs((s.cellHIn ?? 0) - th) < 0.01)}
                 // Ask for "as many as possible"; the clamp below reduces it to
@@ -2364,7 +2364,7 @@ function PerfectCoverPanel({ s, up, onLoadSource, sourceBytes }: PanelProps) {
       </Section>
       <Section label="// BOOK" help="Trim size of the finished book and how many interior pages it has. Spine width is calculated from these.">
         <div className="pe-row" style={{ gap: 8, flexWrap: 'wrap' }}>
-          {([[6, 9, '6×9'], [5.5, 8.5, '5.5×8.5'], [6.625, 10.25, 'Comic 6.625×10.25'], [8.5, 11, '8.5×11']] as [number, number, string][]).map(([tw, th, label]) => (
+          {([[6, 9, '6×9'], [5.5, 8.5, '5.5×8.5'], [6.625, 10.25, 'Comic 6.625×10.25'], [8, 10.5, 'Magazine 8×10.5'], [8.5, 11, '8.5×11']] as [number, number, string][]).map(([tw, th, label]) => (
             <button key={label} className="pe-btn"
               style={pickStyle(Math.abs(trimW - tw) < 0.01 && Math.abs(trimH - th) < 0.01)}
               onClick={() => up({ trimWIn: tw, trimHIn: th })}>{label}</button>
