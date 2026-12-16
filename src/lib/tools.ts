@@ -131,6 +131,7 @@ export const TOOLS: Tool[] = [
   { slug: 'shuffle', name: 'Shuffle', blurb: 'Reorder, reverse and repeat pages.', category: 'pages', engine: 'shuffle', inPlugin: true, featured: true, cta: 'Shuffle pages' },
   { slug: 'nudge', name: 'Nudge', blurb: 'Fine-tune page position.', category: 'pages', engine: 'nudge', inPlugin: true, featured: true, cta: 'Nudge pages' },
   { slug: 'resize', name: 'Resize / Scale', blurb: 'Scale pages to a new size.', category: 'pages', engine: 'resize', inPlugin: true, cta: 'Resize pages' },
+  { slug: 'replace-pages', name: 'Replace Pages', blurb: 'Swap chosen pages for pages from another PDF.', category: 'pages', engine: 'replacepages', inPlugin: true, featured: true, cta: 'Replace pages' },
   { slug: 'insert-pages', name: 'Insert Pages', blurb: 'Insert blanks or pages into a PDF.', category: 'pages', engine: 'insert', inPlugin: true, cta: 'Insert pages' },
   { slug: 'mix', name: 'Mix / Interleave', blurb: 'Interleave pages from two PDFs.', category: 'pages', engine: 'mix', inPlugin: true, cta: 'Mix PDFs' },
   { slug: 'edit-pdf', name: 'Edit PDF', blurb: 'Add text, redact, rotate & delete pages.', category: 'pages', engine: 'editpdf', inPlugin: true, cta: 'Edit a PDF' },
@@ -185,7 +186,7 @@ export const SLUG_TO_PLUGIN_ID: Record<string, string> = {
   'background-fill': 'backdropfile', 'raffle-tickets': 'raffle', 'coupons': 'coupons',
   'name-badges': 'namebadge', 'rotate': 'rotate', 'crop': 'crop', 'split': 'split', 'flip': 'flip',
   'merge': 'merge', 'overlay': 'overlay', 'shuffle': 'shuffle', 'nudge': 'nudge', 'resize': 'resize',
-  'insert-pages': 'insertpages', 'mix': 'mix', 'edit-pdf': 'editpdf', 'distortion-comp': 'distort',
+  'insert-pages': 'insertpages', 'replace-pages': 'replacepages', 'mix': 'mix', 'edit-pdf': 'editpdf', 'distortion-comp': 'distort',
   'layers': 'layers', 'pdf-tools': 'pdftools', 'pdf-repair': 'repair', 'flatten-for-print': 'flatten', 'divinity-pens': 'divinitypens', 'divinity-stickers': 'divinitystickers', 'divinity-lighter-case': 'divinitylighters', 'jdf-export': 'jdf',
   'nesting': 'nest', 'page-preview': 'dimensions',
 };

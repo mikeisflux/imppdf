@@ -32,7 +32,7 @@ export type StepType =
   | 'collating' | 'omr' | 'gathering' | 'laymarks' | 'watermark' | 'pagenumbers'
   | 'stickers' | 'calendar' | 'insertpages' | 'mix' | 'nudge' | 'backdrop'
   | 'coloreffects' | 'colormanage' | 'barcode' | 'dimensions' | 'whitevarnish'
-  | 'braille' | 'editpdf' | 'pdfx' | 'fierybooklet' | 'fieryserial' | 'replicate' | 'indexcard' | 'artprint' | 'prooflabel' | 'removebg' | 'pbcover' | 'raisedmetal' | 'divinitybox' | 'pdfrepair' | 'mediafix' | 'divinitycards' | 'a4bizcards' | 'flatten' | 'divinitypens' | 'divinitystickers' | 'divinitylighters';
+  | 'braille' | 'editpdf' | 'pdfx' | 'fierybooklet' | 'fieryserial' | 'replicate' | 'indexcard' | 'artprint' | 'prooflabel' | 'removebg' | 'pbcover' | 'raisedmetal' | 'divinitybox' | 'pdfrepair' | 'mediafix' | 'divinitycards' | 'a4bizcards' | 'flatten' | 'divinitypens' | 'divinitystickers' | 'divinitylighters' | 'replacepages';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type StepSettings = Record<string, any>;
@@ -109,6 +109,12 @@ export function defaultSettings(type: StepType): StepSettings {
       return { halfSheet: false, rotateBack: true, ...MARKS, addMarks: false };
     case 'insertpages':
       return { file: null, fileName: '', mode: 'at', position: 1, everyN: 1, count: 1 };
+    case 'replacepages':
+      /* Swap chosen pages for pages from uploaded PDFs (replace-pages.ts).
+         Rows: which page, which upload, which page of it (or all of it). The
+         step keeps the rows, so Batch runs the same replacements on every
+         file; a page a file does not have is left alone. */
+      return { items: [{ page: 1, file: null, fileName: '', filePages: 0, srcPage: 1, whole: false }] };
     case 'mix':
       return { second: null, secondName: '', reverseB: false };
     case 'nudge':
@@ -848,6 +854,12 @@ export async function runPipeline(bytes: Uint8Array, steps: WorkflowStep[], forE
         centerMarks: !!s.centerMarks, markWeightPt: s.markWeightPt,
       }); break;
       case 'insertpages': if (s.file) b = await mergeInsert(b, s.file, s); break;
+      case 'replacepages': {
+        const items = (Array.isArray(s.items) ? s.items : []) as { page: number; file: Uint8Array | null; srcPage?: number; whole?: boolean }[];
+        const reps = items.filter((it) => it.file?.length).map((it) => ({ page: it.page, file: it.file!, srcPage: it.srcPage, whole: !!it.whole }));
+        if (reps.length) { const { replacePages } = await import('@/lib/imposition-toolkit/replace-pages'); b = (await replacePages(b, reps)).bytes; }
+        break;
+      }
       case 'mix': if (s.second) b = await mixPdfs(b, s.second, !!s.reverseB); break;
       case 'nudge': b = await nudgePdf(b, { dxIn: s.dxIn, dyIn: s.dyIn, rotateDeg: s.rotateDeg, pages: s.pages }); break;
       case 'backdrop': if (s.file) b = await addBackdropFile(b, s.file, {

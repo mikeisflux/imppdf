@@ -395,6 +395,13 @@ by explicit owner instruction — do not "fix" it to combine pages.
   as one uniform coat, bare metal included — the face mask is a second
   render of the faces alone (`facesOnly`), never a rectangle. **NOT
   mirrored**: the case is printed as it is seen. No layer files.
+- **Replace Pages** (`replace-pages.ts`, step `replacepages`) swaps chosen
+  pages of the working document for pages from uploaded PDFs: rows of
+  (page, upload, its page or all of its pages). Owner: "assume the values I
+  have set and work as a bulk tool" — the rows ARE the step's settings, so
+  Batch applies the same swaps to every file; a page a file does not have is
+  skipped, never an error; the last row for a page wins; the replacement
+  comes in at its own page size and everything else keeps order and boxes.
 - **Flatten for Print** (`flatten.ts`, step `flatten`) is the one flattening
   nothing survives: every page is rendered by pdf.js exactly as Acrobat shows
   it and written back as ONE opaque image per page (300 dpi JPEG 92 default,

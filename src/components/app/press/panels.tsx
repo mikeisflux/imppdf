@@ -3393,6 +3393,73 @@ function DivinityLightersPanel(p: PanelProps) {
   );
 }
 
+/* ── Replace Pages ─────────────────────────────────────────────────────────── */
+type ReplaceRow = { page: number; file: Uint8Array | null; fileName: string; filePages: number; srcPage: number; whole: boolean };
+
+function ReplacePagesPanel({ s, up, pageCount = 0 }: PanelProps) {
+  const rows = (Array.isArray(s.items) && s.items.length ? s.items : [{ page: 1, file: null, fileName: '', filePages: 0, srcPage: 1, whole: false }]) as ReplaceRow[];
+  const setRow = (i: number, patch: Partial<ReplaceRow>) => up({ items: rows.map((r, j) => (j === i ? { ...r, ...patch } : r)) });
+  const pick = (i: number) => pickPdf(async (bytes, name) => {
+    let filePages = 0;
+    try { const { PDFDocument } = await import('pdf-lib'); filePages = (await PDFDocument.load(bytes, { ignoreEncryption: true })).getPageCount(); } catch { filePages = 0; }
+    setRow(i, { file: bytes, fileName: name, filePages, srcPage: 1 });
+  });
+  const ready = rows.filter((r) => r.file?.length).length;
+  const beyond = pageCount ? rows.filter((r) => r.file?.length && r.page > pageCount).map((r) => r.page) : [];
+  const dup = rows.map((r) => r.page).filter((p, i, a) => a.indexOf(p) !== i);
+  return (
+    <>
+      <Section label="// REPLACEMENTS" help="Pick the page of the working document, then the PDF that replaces it. The upload's first page goes in unless you choose another, or all of its pages in that one slot. Add a row for every page you want swapped.">
+        {rows.map((r, i) => (
+          <div key={i} className="pe-card" style={{ padding: 10, marginBottom: 8, border: '1px solid var(--pe-line)', borderRadius: 8 }}>
+            <div className="pe-row" style={{ gap: 8, alignItems: 'center' }}>
+              <span className="pe-label-sm" style={{ width: 70 }}>Replace page</span>
+              {pageCount > 0
+                ? <select className="pe-select" value={Math.min(Math.max(1, r.page), Math.max(pageCount, r.page))} onChange={(e) => setRow(i, { page: Number(e.target.value) })} style={{ width: 90 }}>
+                    {Array.from({ length: pageCount }, (_, k) => <option key={k + 1} value={k + 1}>{k + 1}</option>)}
+                    {r.page > pageCount && <option value={r.page}>{r.page}</option>}
+                  </select>
+                : <input className="pe-input" type="number" min={1} value={r.page} onChange={(e) => setRow(i, { page: Math.max(1, Math.round(Number(e.target.value) || 1)) })} style={{ width: 90 }} />}
+              <span style={{ flex: 1 }} />
+              {rows.length > 1 && <button className="pe-iconbtn" aria-label="Remove this replacement" title="Remove" onClick={() => up({ items: rows.filter((_, j) => j !== i) })}><Ic name="close" size={14} /></button>}
+            </div>
+            <div className="pe-row" style={{ gap: 8, alignItems: 'center', marginTop: 8 }}>
+              <span className="pe-label-sm" style={{ width: 70 }}>With</span>
+              <button className="pe-chipbtn" onClick={() => pick(i)} style={{ maxWidth: 220, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                <Ic name="upload" size={14} /> {r.fileName || 'Choose PDF'}
+              </button>
+            </div>
+            {r.file?.length ? (
+              <div className="pe-row" style={{ gap: 8, alignItems: 'center', marginTop: 8 }}>
+                <span className="pe-label-sm" style={{ width: 70 }}>Its page</span>
+                <select className="pe-select" value={r.whole ? 'all' : String(Math.min(Math.max(1, r.srcPage || 1), Math.max(1, r.filePages || 1)))}
+                  onChange={(e) => e.target.value === 'all' ? setRow(i, { whole: true }) : setRow(i, { whole: false, srcPage: Number(e.target.value) })} style={{ width: 150 }}>
+                  {Array.from({ length: Math.max(1, r.filePages || 1) }, (_, k) => <option key={k + 1} value={k + 1}>{k + 1}{r.filePages ? ` of ${r.filePages}` : ''}</option>)}
+                  {r.filePages > 1 && <option value="all">All {r.filePages} pages</option>}
+                </select>
+              </div>
+            ) : null}
+          </div>
+        ))}
+        <button className="pe-chipbtn" onClick={() => up({ items: [...rows, { page: Math.min(pageCount || 9999, (rows[rows.length - 1]?.page ?? 0) + 1), file: null, fileName: '', filePages: 0, srcPage: 1, whole: false }] })}>
+          <Ic name="addstep" size={14} /> Add another page
+        </button>
+        {dup.length > 0 && <div className="pe-gang-warn" style={{ marginTop: 8 }}>⚠ Page {[...new Set(dup)].join(', ')} is listed more than once — the last row wins.</div>}
+        {beyond.length > 0 && <div className="pe-gang-warn" style={{ marginTop: 8 }}>⚠ This document has {pageCount} page{pageCount === 1 ? '' : 's'}; page {[...new Set(beyond)].join(', ')} will be left alone.</div>}
+        <div className="pe-note" style={{ marginTop: 8 }}>
+          {ready ? <>{ready} page{ready === 1 ? '' : 's'} will be replaced. </> : <>Choose a PDF for each row. </>}
+          The replacement comes in at its own page size; everything else keeps its order and boxes.
+        </div>
+      </Section>
+      <Section label="// BULK" help="Run the same swaps over many files.">
+        <div className="pe-note">
+          These rows are the step&apos;s settings, so <b>Batch Process</b> applies them to every file you drop in — page 3 of each gets this page 3, and so on. A file that does not have one of the pages is left as it is there.
+        </div>
+      </Section>
+    </>
+  );
+}
+
 function MediaFixPanel({ s, up, sourceBytes, pageSizes = [], pageCount = 0 }: PanelProps) {
   const mw = s.mediaWIn ?? 11, mh = s.mediaHIn ?? 17;
   /* The file's RAW boxes. A tool that places a page has to agree with the viewer
@@ -4069,6 +4136,7 @@ export function StepPanelBody(props: PanelProps & { type: StepType }) {
   if (type === 'divinitystickers') return <DivinityStickersPanel {...props} />;
   if (type === 'divinitypens') return <DivinityPensPanel {...props} />;
   if (type === 'divinitylighters') return <DivinityLightersPanel {...props} />;
+  if (type === 'replacepages') return <ReplacePagesPanel {...props} />;
   if (type === 'divinitycards') return <DivinityCardsPanel {...props} />;
   if (type === 'a4bizcards') return <BusinessCardsPanel {...props} />;
   if (type === 'raisedmetal') return <RaisedMetalPanel {...props} />;
