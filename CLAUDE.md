@@ -395,6 +395,23 @@ by explicit owner instruction — do not "fix" it to combine pages.
   as one uniform coat, bare metal included — the face mask is a second
   render of the faces alone (`facesOnly`), never a rectangle. **NOT
   mirrored**: the case is printed as it is seen. No layer files.
+- **Divinity Calendar** (`divinity-calendar.ts`, step `divinitycalendar`) is
+  a saddle-stitched WALL calendar: **10.25 × 8.5" landscape pages (owner: the
+  long edge horizontal after folding), folded and stapled along the TOP edge**
+  so it hangs from the fold and opens upward. One leaf = a 10.25 × 17 flat,
+  two panels stacked, saddle-stitch order (sheet k: front = pages 2k+1 and
+  N−2k, back = 2k+2 and N−2k−1), padded to a multiple of 4. **Every panel is
+  turned the way it HANGS**: front side, bottom panel = the odd page upright,
+  top panel = its mate turned 180°; the back side for a LONG-edge duplex has
+  BOTH panels turned (short-edge: both upright, even page on top) — `flip`
+  is on the step, default long. **Two PDFs**: the pipeline carries the
+  INTERIOR; the COVER (4 pages front / inside front / inside back / back; 2 =
+  front + back; 1 = front only) is the panel's own upload and its own
+  download, or both zipped. Each page's TRIM is centred on its panel at 1:1 —
+  never rescaled (a wrong trim is reported). Output page = the press sheet
+  (default 12 × 18: a 10.25 × 17 flat with bleed does NOT fit 11 × 17; the
+  pbcover lesson — never leave the page as the flat itself), crop marks +
+  dashed fold ticks outside the bleed, TrimBox = the flat.
 - **Replace Pages** (`replace-pages.ts`, step `replacepages`) swaps chosen
   pages of the working document for pages from uploaded PDFs: rows of
   (page, upload, its page or all of its pages). Owner: "assume the values I

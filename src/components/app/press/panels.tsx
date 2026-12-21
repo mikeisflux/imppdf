@@ -11,7 +11,7 @@ import {
   BC_BLEED_MM, BC_CARD_W_MM, BC_CARD_H_MM, BC_CARD_WIDTHS_MM, BC_MARK_W_MM, BC_MARK_H_MM, BC_MARK_INSET_MM,
 } from '@/lib/imposition-toolkit/fit/a4-business-cards';
 import { Icons, OP_GROUPS, findOp, type IconName } from './operations';
-import { defaultSettings, effectiveFit, type StepSettings, type StepType, type WorkflowStep } from './steps';
+import { defaultSettings, effectiveFit, calendarOpts, type StepSettings, type StepType, type WorkflowStep } from './steps';
 import { ImageFitModal } from './image-fit-modal';
 
 // ── Units ────────────────────────────────────────────────────────────────────
@@ -3460,6 +3460,108 @@ function ReplacePagesPanel({ s, up, pageCount = 0 }: PanelProps) {
   );
 }
 
+/* ── Divinity Calendar ─────────────────────────────────────────────────────── */
+function DivinityCalendarPanel({ s, up, sourceBytes, pageCount = 0, unit, onUnit }: PanelProps) {
+  const [rep, setRep] = useState<{ sheets: number; padded: number; problems: string[] } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const cover = s.cover as { name?: string; bytes?: Uint8Array; pages?: number } | null | undefined;
+  const sig = `${s.trimWIn}|${s.trimHIn}|${s.bleedIn}|${s.sheet}|${s.flip}|${cover?.bytes?.length ?? 0}`;
+  useEffect(() => {
+    if (!sourceBytes) { setRep(null); return; }
+    let dead = false;
+    import('@/lib/imposition-toolkit/divinity-calendar')
+      .then((m) => m.imposeDivinityCalendar(sourceBytes.slice(), { ...calendarOpts(s, true), addMarks: false }))
+      .then((r) => { if (!dead) setRep({ sheets: r.sheets, padded: r.padded, problems: r.problems }); })
+      .catch(() => { if (!dead) setRep(null); });
+    return () => { dead = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sourceBytes, pageCount, sig]);
+  const pickCover = () => pickPdf(async (bytes, name) => {
+    let pages = 0;
+    try { const { PDFDocument } = await import('pdf-lib'); pages = (await PDFDocument.load(bytes, { ignoreEncryption: true })).getPageCount(); } catch { pages = 0; }
+    up({ cover: { name, bytes, pages } });
+  });
+  async function downloadCover() {
+    if (!sourceBytes || !cover?.bytes) return;
+    setBusy(true); setErr('');
+    try {
+      const [{ imposeDivinityCalendar }, { downloadFile }] = await Promise.all([
+        import('@/lib/imposition-toolkit/divinity-calendar'), import('@/lib/imposition-toolkit/impose')]);
+      const r = await imposeDivinityCalendar(sourceBytes.slice(), calendarOpts(s, true));
+      if (!r.cover) throw new Error('The cover could not be built.');
+      downloadFile(r.cover, 'divinity-calendar-cover.pdf', 'application/pdf');
+    } catch (e) { setErr(e instanceof Error ? e.message : 'Cover export failed.'); }
+    finally { setBusy(false); }
+  }
+  async function downloadBoth() {
+    if (!sourceBytes) return;
+    setBusy(true); setErr('');
+    try {
+      const [{ imposeDivinityCalendar }, { downloadFile }, { zipStore }] = await Promise.all([
+        import('@/lib/imposition-toolkit/divinity-calendar'), import('@/lib/imposition-toolkit/impose'), import('@/lib/imposition-toolkit/zip')]);
+      const r = await imposeDivinityCalendar(sourceBytes.slice(), calendarOpts(s, true));
+      const files = [{ name: 'divinity-calendar-interior.pdf', bytes: r.interior }];
+      if (r.cover) files.unshift({ name: 'divinity-calendar-cover.pdf', bytes: r.cover });
+      downloadFile(zipStore(files), 'divinity-calendar.zip', 'application/zip');
+    } catch (e) { setErr(e instanceof Error ? e.message : 'Export failed.'); }
+    finally { setBusy(false); }
+  }
+  const coverPages = cover?.pages ?? 0;
+  const coverHow = coverPages >= 4 ? 'front, inside front, inside back, back' : coverPages === 3 ? 'front, inside front, inside back; back blank'
+    : coverPages === 2 ? 'front + back; insides blank' : coverPages === 1 ? 'front only' : '';
+  return (
+    <>
+      <div className="pe-note" style={{ marginBottom: 12 }}>
+        A wall calendar that hangs from its fold: <b>{s.trimWIn ?? 10.25} × {s.trimHIn ?? 8.5}&quot;</b> landscape pages, saddle-stitched along the TOP edge. The working file is the <b>interior</b> in reading order (page 1 is what shows first under the cover). Each leaf is one {s.trimWIn ?? 10.25} × {2 * (s.trimHIn ?? 8.5)}&quot; sheet, printed both sides, every panel turned the way it hangs.
+      </div>
+      <Section label="// INTERIOR" help="The loaded PDF, in reading order. Padded to a multiple of 4 with blanks at the end. Each page's trim is centred on its panel at 1:1 — never rescaled.">
+        {!sourceBytes ? <div className="pe-note">Load the interior PDF to see the sheet count.</div>
+          : rep ? <div className="pe-note"><b>{pageCount} pages → {rep.sheets} leaf{rep.sheets === 1 ? '' : 'ves'}</b> ({rep.padded} pages padded), {rep.sheets * 2} press sides.</div>
+          : <div className="pe-note">Reading…</div>}
+        {rep?.problems.length ? <div className="pe-gang-warn" style={{ marginTop: 6 }}>{rep.problems.map((m) => <div key={m}>⚠ {m}</div>)}</div> : null}
+      </Section>
+      <Section label="// COVER" help="A separate PDF on heavier stock: 4 pages — front, inside front, inside back, back. 2 pages = front and back with blank insides; 1 page = the front only. Comes out as its own PDF.">
+        {cover?.bytes
+          ? <div className="pe-row" style={{ gap: 8, alignItems: 'center' }}><span className="pe-note" style={{ margin: 0, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>✓ {cover.name} · {coverPages} page{coverPages === 1 ? '' : 's'}: {coverHow}</span><button className="pe-chipbtn" onClick={pickCover}>Replace</button><button className="pe-chipbtn" onClick={() => up({ cover: null })}>Remove</button></div>
+          : <button className="pe-btn" onClick={pickCover}>Upload cover PDF…</button>}
+        <div className="pe-row" style={{ gap: 8, alignItems: 'center', marginTop: 10 }}>
+          <button className="pe-btn" onClick={downloadCover} disabled={busy || !sourceBytes || !cover?.bytes}>{busy ? 'Building…' : 'Download cover PDF'}</button>
+          <button className="pe-btn" onClick={downloadBoth} disabled={busy || !sourceBytes}>{busy ? 'Building…' : 'Download both (zip)'}</button>
+        </div>
+        {err ? <div className="pe-note" style={{ color: '#c0392b' }}>{err}</div> : null}
+        <div className="pe-note" style={{ marginTop: 8 }}>The main Download button gives the <b>interior</b>; the cover is built here from the same settings.</div>
+      </Section>
+      <Section label="// PAGE &amp; SHEET" help="The finished page, its bleed, and the press sheet the leaf is centred on. A 10.25 × 17 leaf with bleed needs 12 × 18 — on 11 × 17 the bleed and marks are clipped.">
+        <div className="pe-row"><span className="pe-label pe-w96">Page width</span><NumIn valueIn={s.trimWIn ?? 10.25} unit={unit} onIn={(v) => up({ trimWIn: v })} /><UnitSel unit={unit} onChange={onUnit} /></div>
+        <div className="pe-row"><span className="pe-label pe-w96">Page height</span><NumIn valueIn={s.trimHIn ?? 8.5} unit={unit} onIn={(v) => up({ trimHIn: v })} /><UnitSel unit={unit} onChange={onUnit} /></div>
+        <div className="pe-row"><span className="pe-label pe-w96">Bleed</span><NumIn valueIn={s.bleedIn ?? 0.125} unit={unit} onIn={(v) => up({ bleedIn: v })} /><UnitSel unit={unit} onChange={onUnit} /></div>
+        <div className="pe-row" style={{ gap: 8, alignItems: 'center', marginTop: 6 }}>
+          <span className="pe-label pe-w96">Press sheet</span>
+          <select className="pe-select" value={s.sheet ?? '12x18'} onChange={(e) => up({ sheet: e.target.value })} style={{ width: 200 }}>
+            <option value="12x18">12 × 18</option>
+            <option value="13x19">13 × 19</option>
+            <option value="11x17">11 × 17 (bleed clipped)</option>
+            <option value="flat">Leaf + bleed only</option>
+          </select>
+        </div>
+        <div className="pe-row" style={{ gap: 8, alignItems: 'center', marginTop: 6 }}>
+          <span className="pe-label pe-w96">Duplex flip</span>
+          <select className="pe-select" value={s.flip ?? 'long'} onChange={(e) => up({ flip: e.target.value })} style={{ width: 200 }}>
+            <option value="long">Long edge</option>
+            <option value="short">Short edge</option>
+          </select>
+        </div>
+        <div className="pe-note" style={{ marginTop: 6 }}>Backs are laid for the flip the press makes. Long edge: both back panels turned 180°. Short edge: both upright. Get it wrong and every other page hangs upside down.</div>
+      </Section>
+      <Section label="// MARKS" help="Crop marks at the leaf's corners and dashed fold ticks at the fold, all outside the bleed.">
+        <Check icon="crop" label="Crop marks" checked={s.addMarks !== false} onChange={(v) => up({ addMarks: v })} />
+        <Check icon="registration" label="Fold ticks" sub="Dashed, at the fold line, both sides" checked={s.foldTicks !== false} onChange={(v) => up({ foldTicks: v })} />
+      </Section>
+    </>
+  );
+}
+
 function MediaFixPanel({ s, up, sourceBytes, pageSizes = [], pageCount = 0 }: PanelProps) {
   const mw = s.mediaWIn ?? 11, mh = s.mediaHIn ?? 17;
   /* The file's RAW boxes. A tool that places a page has to agree with the viewer
@@ -4137,6 +4239,7 @@ export function StepPanelBody(props: PanelProps & { type: StepType }) {
   if (type === 'divinitypens') return <DivinityPensPanel {...props} />;
   if (type === 'divinitylighters') return <DivinityLightersPanel {...props} />;
   if (type === 'replacepages') return <ReplacePagesPanel {...props} />;
+  if (type === 'divinitycalendar') return <DivinityCalendarPanel {...props} />;
   if (type === 'divinitycards') return <DivinityCardsPanel {...props} />;
   if (type === 'a4bizcards') return <BusinessCardsPanel {...props} />;
   if (type === 'raisedmetal') return <RaisedMetalPanel {...props} />;

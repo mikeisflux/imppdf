@@ -32,7 +32,7 @@ export type StepType =
   | 'collating' | 'omr' | 'gathering' | 'laymarks' | 'watermark' | 'pagenumbers'
   | 'stickers' | 'calendar' | 'insertpages' | 'mix' | 'nudge' | 'backdrop'
   | 'coloreffects' | 'colormanage' | 'barcode' | 'dimensions' | 'whitevarnish'
-  | 'braille' | 'editpdf' | 'pdfx' | 'fierybooklet' | 'fieryserial' | 'replicate' | 'indexcard' | 'artprint' | 'prooflabel' | 'removebg' | 'pbcover' | 'raisedmetal' | 'divinitybox' | 'pdfrepair' | 'mediafix' | 'divinitycards' | 'a4bizcards' | 'flatten' | 'divinitypens' | 'divinitystickers' | 'divinitylighters' | 'replacepages';
+  | 'braille' | 'editpdf' | 'pdfx' | 'fierybooklet' | 'fieryserial' | 'replicate' | 'indexcard' | 'artprint' | 'prooflabel' | 'removebg' | 'pbcover' | 'raisedmetal' | 'divinitybox' | 'pdfrepair' | 'mediafix' | 'divinitycards' | 'a4bizcards' | 'flatten' | 'divinitypens' | 'divinitystickers' | 'divinitylighters' | 'replacepages' | 'divinitycalendar';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type StepSettings = Record<string, any>;
@@ -109,6 +109,13 @@ export function defaultSettings(type: StepType): StepSettings {
       return { halfSheet: false, rotateBack: true, ...MARKS, addMarks: false };
     case 'insertpages':
       return { file: null, fileName: '', mode: 'at', position: 1, everyN: 1, count: 1 };
+    case 'divinitycalendar':
+      /* The top-fold wall calendar (divinity-calendar.ts): 10.25 × 8.5
+         landscape pages, saddle-stitched along the top edge, one 10.25 × 17
+         leaf per sheet on a 12 × 18 press sheet; the cover is its own PDF
+         from the panel's upload. */
+      return { trimWIn: 10.25, trimHIn: 8.5, bleedIn: 0.125, sheet: '12x18', flip: 'long',
+        cover: null, addMarks: true, foldTicks: true, markLenIn: 0.43, markOffIn: 0.125, markWeightPt: 0.25 };
     case 'replacepages':
       /* Swap chosen pages for pages from uploaded PDFs (replace-pages.ts).
          Rows: which page, which upload, which page of it (or all of it). The
@@ -567,6 +574,20 @@ async function mergeInsert(a: Uint8Array, bFile: Uint8Array, s: StepSettings): P
   return out.save();
 }
 
+/** Divinity Calendar engine options from the step (shared with the panel's cover download). */
+export function calendarOpts(s: StepSettings, withCover: boolean): import('@/lib/imposition-toolkit/divinity-calendar').DivinityCalendarOptions {
+  const sheets: Record<string, [number, number] | null> = { '12x18': [12, 18], '13x19': [13, 19], '11x17': [11, 17], flat: null };
+  const sh = sheets[s.sheet ?? '12x18'] ?? [12, 18];
+  const cover = s.cover as { bytes?: Uint8Array } | null;
+  return {
+    trimWIn: s.trimWIn ?? 10.25, trimHIn: s.trimHIn ?? 8.5, bleedIn: s.bleedIn ?? 0.125,
+    sheetWIn: sh ? sh[0] : null, sheetHIn: sh ? sh[1] : null, flip: s.flip === 'short' ? 'short' : 'long',
+    cover: withCover && cover?.bytes ? cover.bytes : null,
+    addMarks: s.addMarks !== false, foldTicks: s.foldTicks !== false,
+    markLenIn: s.markLenIn ?? 0.43, markOffIn: s.markOffIn ?? 0.125, markWeightPt: s.markWeightPt ?? 0.25,
+  };
+}
+
 // Map the 4-corner braille position choice onto engine x/y (1" inset).
 function braillePos(pos: string): { xPt?: number; yPt?: number } {
   // The engine anchors at top-left; corners other than tl need page size, which
@@ -854,6 +875,12 @@ export async function runPipeline(bytes: Uint8Array, steps: WorkflowStep[], forE
         centerMarks: !!s.centerMarks, markWeightPt: s.markWeightPt,
       }); break;
       case 'insertpages': if (s.file) b = await mergeInsert(b, s.file, s); break;
+      case 'divinitycalendar': {
+        // The pipeline carries the INTERIOR; the cover PDF is the panel's own download.
+        const { imposeDivinityCalendar } = await import('@/lib/imposition-toolkit/divinity-calendar');
+        b = (await imposeDivinityCalendar(b, calendarOpts(s, false))).interior;
+        break;
+      }
       case 'replacepages': {
         const items = (Array.isArray(s.items) ? s.items : []) as { page: number; file: Uint8Array | null; srcPage?: number; whole?: boolean }[];
         const reps = items.filter((it) => it.file?.length).map((it) => ({ page: it.page, file: it.file!, srcPage: it.srcPage, whole: !!it.whole }));

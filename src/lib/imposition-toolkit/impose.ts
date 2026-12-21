@@ -47,7 +47,7 @@ export interface MarkStyle {
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-function drawCropMarks(page: any, rgb: any, tx: number, ty: number, tw: number, th: number, off: number, len: number, style?: MarkStyle) {
+export function drawCropMarks(page: any, rgb: any, tx: number, ty: number, tw: number, th: number, off: number, len: number, style?: MarkStyle) {
   const c = style?.color ?? rgb(0, 0, 0);
   const thickness = style?.weight ?? 0.5;
   const dashArray = style?.dash;
