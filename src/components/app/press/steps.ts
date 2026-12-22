@@ -111,12 +111,13 @@ export function defaultSettings(type: StepType): StepSettings {
       return { file: null, fileName: '', mode: 'at', position: 1, everyN: 1, count: 1 };
     case 'divinitycalendar':
       /* The top-fold wall calendar (divinity-calendar.ts): 10.25 × 8.5
-         landscape pages, saddle-stitched along the top edge. Default output is
-         FIERY-STYLE (owner: "just like the Fiery Booklet one") — single pages,
-         the top (spine) bleed trimmed, the booklet maker folds; 'flat' imposes
-         10.25 × 17 leaves on a 12 × 18 sheet here. The cover is its own PDF
-         from the panel's upload either way. */
-      return { mode: 'fiery', trimWIn: 10.25, trimHIn: 8.5, bleedIn: 0.125, sheet: '12x18', flip: 'long',
+         landscape pages, saddle-stitched along the top edge. The file is ONE
+         PDF, covers included, every page spun 90° left (owner). Default output
+         is FIERY-STYLE ("just like the Fiery Booklet one") — single pages, the
+         spine bleed trimmed left/right alternating, the booklet maker folds;
+         'flat' imposes 10.25 × 17 leaves on a 12 × 18 sheet here. The cover
+         (first 2 + last 2 pages by default) is its own PDF either way. */
+      return { mode: 'fiery', coverFrom: 'file4', trimWIn: 10.25, trimHIn: 8.5, bleedIn: 0.125, sheet: '12x18', flip: 'long',
         cover: null, addMarks: true, foldTicks: true, markLenIn: 0.43, markOffIn: 0.125, markWeightPt: 0.25 };
     case 'replacepages':
       /* Swap chosen pages for pages from uploaded PDFs (replace-pages.ts).
@@ -583,9 +584,10 @@ export function calendarOpts(s: StepSettings, withCover: boolean): import('@/lib
   const cover = s.cover as { bytes?: Uint8Array } | null;
   return {
     mode: s.mode === 'flat' ? 'flat' : 'fiery',
+    coverFrom: (['file4', 'file2', 'upload', 'none'] as const).find((v) => v === s.coverFrom) ?? 'file4',
     trimWIn: s.trimWIn ?? 10.25, trimHIn: s.trimHIn ?? 8.5, bleedIn: s.bleedIn ?? 0.125,
     sheetWIn: sh ? sh[0] : null, sheetHIn: sh ? sh[1] : null, flip: s.flip === 'short' ? 'short' : 'long',
-    cover: withCover && cover?.bytes ? cover.bytes : null,
+    cover: withCover && s.coverFrom === 'upload' && cover?.bytes ? cover.bytes : null,
     addMarks: s.addMarks !== false, foldTicks: s.foldTicks !== false,
     markLenIn: s.markLenIn ?? 0.43, markOffIn: s.markOffIn ?? 0.125, markWeightPt: s.markWeightPt ?? 0.25,
   };

@@ -3462,18 +3462,20 @@ function ReplacePagesPanel({ s, up, pageCount = 0 }: PanelProps) {
 
 /* ── Divinity Calendar ─────────────────────────────────────────────────────── */
 function DivinityCalendarPanel({ s, up, sourceBytes, pageCount = 0, unit, onUnit }: PanelProps) {
-  const [rep, setRep] = useState<{ sheets: number; padded: number; problems: string[] } | null>(null);
+  const [rep, setRep] = useState<{ sheets: number; padded: number; pages: number; coverPages: number[]; problems: string[] } | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const cover = s.cover as { name?: string; bytes?: Uint8Array; pages?: number } | null | undefined;
   const fiery = s.mode !== 'flat';
-  const sig = `${s.mode}|${s.trimWIn}|${s.trimHIn}|${s.bleedIn}|${s.sheet}|${s.flip}|${cover?.bytes?.length ?? 0}`;
+  const coverFrom: string = s.coverFrom ?? 'file4';
+  const hasCover = coverFrom === 'file4' || coverFrom === 'file2' ? !!rep?.coverPages.length : coverFrom === 'upload' ? !!cover?.bytes : false;
+  const sig = `${s.mode}|${coverFrom}|${s.trimWIn}|${s.trimHIn}|${s.bleedIn}|${s.sheet}|${s.flip}|${cover?.bytes?.length ?? 0}`;
   useEffect(() => {
     if (!sourceBytes) { setRep(null); return; }
     let dead = false;
     import('@/lib/imposition-toolkit/divinity-calendar')
       .then((m) => m.imposeDivinityCalendar(sourceBytes.slice(), { ...calendarOpts(s, true), addMarks: false }))
-      .then((r) => { if (!dead) setRep({ sheets: r.sheets, padded: r.padded, problems: r.problems }); })
+      .then((r) => { if (!dead) setRep({ sheets: r.sheets, padded: r.padded, pages: r.pages, coverPages: r.coverPages, problems: r.problems }); })
       .catch(() => { if (!dead) setRep(null); });
     return () => { dead = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -3484,7 +3486,7 @@ function DivinityCalendarPanel({ s, up, sourceBytes, pageCount = 0, unit, onUnit
     up({ cover: { name, bytes, pages } });
   });
   async function downloadCover() {
-    if (!sourceBytes || !cover?.bytes) return;
+    if (!sourceBytes || !hasCover) return;
     setBusy(true); setErr('');
     try {
       const [{ imposeDivinityCalendar }, { downloadFile }] = await Promise.all([
@@ -3514,29 +3516,35 @@ function DivinityCalendarPanel({ s, up, sourceBytes, pageCount = 0, unit, onUnit
   return (
     <>
       <div className="pe-note" style={{ marginBottom: 12 }}>
-        A wall calendar that hangs from its fold: <b>{s.trimWIn ?? 10.25} × {s.trimHIn ?? 8.5}&quot;</b> landscape pages, saddle-stitched along the TOP edge. The working file is the <b>interior</b> in reading order (page 1 is what shows first under the cover).
+        A wall calendar that hangs from its fold: <b>{s.trimWIn ?? 10.25} × {s.trimHIn ?? 8.5}&quot;</b> landscape pages, saddle-stitched along the TOP edge. The file is <b>one PDF, covers included, every page spun 90° to the left</b> (sideways, the calendar&apos;s top on the left), in reading order.
       </div>
-      <Section label="// OUTPUT" help="Fiery: like the Fiery Booklet tool — single pages in order, only the spine-side bleed trimmed (the TOP edge of every page on a top fold), and the press's booklet maker folds, turns and pads. Flat: the 10.25 × 17 leaves are imposed here for a press that does not.">
-        <Radio label="Fiery single pages" sub="Top bleed trimmed; the booklet maker folds" on={fiery} onSelect={() => up({ mode: 'fiery' })} />
+      <Section label="// OUTPUT" help="Fiery: like the Fiery Booklet tool — single pages in order, only the spine-side bleed trimmed (left edge of odd pages, right of even — the spun pages run as an ordinary left-bound booklet and the book is turned to hang), and the booklet maker folds, turns and pads. Flat: the 10.25 × 17 leaves are imposed here for a press that does not.">
+        <Radio label="Fiery single pages" sub="Spine bleed trimmed; the booklet maker folds" on={fiery} onSelect={() => up({ mode: 'fiery' })} />
         <Radio label="Imposed leaves" sub="10.25 × 17 flats on a press sheet" on={!fiery} onSelect={() => up({ mode: 'flat' })} />
-        {fiery ? <div className="pe-note" style={{ marginTop: 6 }}>Set the booklet maker to saddle stitch, <b>top</b> binding, {s.trimWIn ?? 10.25} × {s.trimHIn ?? 8.5}&quot; pages; it pads to a multiple of 4 itself. Bleed stays on the other three edges.</div> : null}
+        {fiery ? <div className="pe-note" style={{ marginTop: 6 }}>Run the pages through the booklet maker as a normal <b>left-bound</b> saddle booklet of {s.trimHIn ?? 8.5} × {s.trimWIn ?? 10.25}&quot; portrait pages; it pads to a multiple of 4 itself. A page that arrives upright is spun left here.</div> : null}
       </Section>
-      <Section label="// INTERIOR" help={fiery ? "The loaded PDF, in reading order, passed through at its own size with the top bleed cut off each page. The booklet maker pads to a multiple of 4." : "The loaded PDF, in reading order. Padded to a multiple of 4 with blanks at the end. Each page's trim is centred on its panel at 1:1 — never rescaled."}>
-        {!sourceBytes ? <div className="pe-note">Load the interior PDF to see the sheet count.</div>
-          : rep ? <div className="pe-note"><b>{pageCount} pages → {rep.sheets} sheet{rep.sheets === 1 ? '' : 's'}</b>{rep.padded !== pageCount ? ` (${rep.padded} with the booklet maker's blanks)` : ''}, {rep.sheets * 2} press sides.</div>
+      <Section label="// COVER PAGES" help="Which pages of the file are the cover. First 2 + last 2 = front, inside front, inside back, back. First + last = front and back with blank insides. Or a separate 4-page upload.">
+        <Radio label="First 2 + last 2 pages of this file" sub="Front, inside front, inside back, back" on={coverFrom === 'file4'} onSelect={() => up({ coverFrom: 'file4' })} />
+        <Radio label="First + last page" sub="Front and back; insides blank" on={coverFrom === 'file2'} onSelect={() => up({ coverFrom: 'file2' })} />
+        <Radio label="Separate cover upload" on={coverFrom === 'upload'} onSelect={() => up({ coverFrom: 'upload' })} />
+        <Radio label="No cover" sub="Every page is interior" on={coverFrom === 'none'} onSelect={() => up({ coverFrom: 'none' })} />
+      </Section>
+      <Section label="// INTERIOR" help={fiery ? "What is left after the cover pages, in reading order, passed through at its own size with the spine bleed cut off each page. The booklet maker pads to a multiple of 4." : "What is left after the cover pages, in reading order. Padded to a multiple of 4 with blanks at the end. Each page's trim is centred on its panel at 1:1 — never rescaled."}>
+        {!sourceBytes ? <div className="pe-note">Load the calendar PDF to see the sheet count.</div>
+          : rep ? <div className="pe-note">{rep.coverPages.length ? <>Cover: pages <b>{rep.coverPages.join(', ')}</b>. </> : null}<b>{rep.pages} interior page{rep.pages === 1 ? '' : 's'} → {rep.sheets} sheet{rep.sheets === 1 ? '' : 's'}</b>{rep.padded !== rep.pages ? ` (${rep.padded} with ${fiery ? "the booklet maker's" : ''} blanks)` : ''}, {rep.sheets * 2} press sides.</div>
           : <div className="pe-note">Reading…</div>}
         {rep?.problems.length ? <div className="pe-gang-warn" style={{ marginTop: 6 }}>{rep.problems.map((m) => <div key={m}>⚠ {m}</div>)}</div> : null}
       </Section>
-      <Section label="// COVER" help="A separate PDF on heavier stock: 4 pages — front, inside front, inside back, back. 2 pages = front and back with blank insides; 1 page = the front only. Comes out as its own PDF (in Fiery mode always 4 single pages, so it runs as a one-sheet booklet).">
-        {cover?.bytes
+      <Section label="// COVER PDF" help="The cover is its own PDF on heavier stock: always 4 single pages (front, inside front, inside back, back) so it runs as a one-sheet booklet. With a separate upload: 4 pages; 2 = front and back with blank insides; 1 = the front only.">
+        {coverFrom === 'upload' ? (cover?.bytes
           ? <div className="pe-row" style={{ gap: 8, alignItems: 'center' }}><span className="pe-note" style={{ margin: 0, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>✓ {cover.name} · {coverPages} page{coverPages === 1 ? '' : 's'}: {coverHow}</span><button className="pe-chipbtn" onClick={pickCover}>Replace</button><button className="pe-chipbtn" onClick={() => up({ cover: null })}>Remove</button></div>
-          : <button className="pe-btn" onClick={pickCover}>Upload cover PDF…</button>}
+          : <button className="pe-btn" onClick={pickCover}>Upload cover PDF…</button>) : null}
         <div className="pe-row" style={{ gap: 8, alignItems: 'center', marginTop: 10 }}>
-          <button className="pe-btn" onClick={downloadCover} disabled={busy || !sourceBytes || !cover?.bytes}>{busy ? 'Building…' : 'Download cover PDF'}</button>
+          <button className="pe-btn" onClick={downloadCover} disabled={busy || !sourceBytes || !hasCover}>{busy ? 'Building…' : 'Download cover PDF'}</button>
           <button className="pe-btn" onClick={downloadBoth} disabled={busy || !sourceBytes}>{busy ? 'Building…' : 'Download both (zip)'}</button>
         </div>
         {err ? <div className="pe-note" style={{ color: '#c0392b' }}>{err}</div> : null}
-        <div className="pe-note" style={{ marginTop: 8 }}>The main Download button gives the <b>interior</b>; the cover is built here from the same settings.</div>
+        <div className="pe-note" style={{ marginTop: 8 }}>The main Download button gives the <b>interior</b> (the cover pages taken out); the cover is built here from the same settings.</div>
       </Section>
       <Section label="// PAGE &amp; SHEET" help={fiery ? "The finished page and its bleed. The bleed is read off each page's TrimBox when it has one; this figure is used when it does not." : "The finished page, its bleed, and the press sheet the leaf is centred on. A 10.25 × 17 leaf with bleed needs 12 × 18 — on 11 × 17 the bleed and marks are clipped."}>
         <div className="pe-row"><span className="pe-label pe-w96">Page width</span><NumIn valueIn={s.trimWIn ?? 10.25} unit={unit} onIn={(v) => up({ trimWIn: v })} /><UnitSel unit={unit} onChange={onUnit} /></div>
