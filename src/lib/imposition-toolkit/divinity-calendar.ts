@@ -2,7 +2,20 @@
  * 10.25" wide × 8.5" tall (the long edge horizontal), folded and stapled
  * along the TOP edge so the calendar hangs from the fold and opens upward.
  *
- * The flat sheet is one leaf of the book: trim 10.25 × 17 portrait, the fold
+ * DEFAULT OUTPUT IS FIERY-STYLE (owner: "just like the Fiery Booklet one"):
+ * the press's booklet maker does the folding, so the tool outputs SINGLE
+ * pages in reading order and only trims the SPINE-side bleed off each page —
+ * and with a top fold the spine is the TOP edge of EVERY page (a leaf turned
+ * over a horizontal staple keeps its top at the top, so there is no
+ * recto/verso alternation as in a side-bound book). The other three edges
+ * keep their bleed; the TrimBox is written. The document is edited IN PLACE
+ * like fieryBooklet, so the colour context survives. Nothing is padded — the
+ * Fiery pads. The cover comes out the same way as its own 4-page PDF (front,
+ * inside front, inside back, back — a 2-page upload is front, blank, blank,
+ * back) so it runs through the booklet maker as a one-sheet booklet.
+ *
+ * `mode: 'flat'` instead imposes the leaves here, for a press that does not:
+ * the flat sheet is one leaf of the book: trim 10.25 × 17 portrait, the fold
  * across its middle, two 10.25 × 8.5 panels stacked. Pages are imposed in
  * saddle-stitch order (sheet k: front = pages 2k+1 and N−2k, back = 2k+2 and
  * N−2k−1), and every panel is oriented for how it HANGS:
@@ -34,6 +47,8 @@
 import { drawCropMarks, type MarkStyle } from './impose.ts';
 
 export interface DivinityCalendarOptions {
+  /** 'fiery' (default): single pages, top bleed trimmed, the Fiery folds. 'flat': imposed leaves. */
+  mode?: 'fiery' | 'flat';
   trimWIn?: number;      // panel width, the long edge (default 10.25)
   trimHIn?: number;      // panel height (default 8.5)
   bleedIn?: number;      // default 0.125
@@ -73,6 +88,7 @@ export function calendarSheetOrder(N: number): { frontBottom: number; frontTop: 
 export async function imposeDivinityCalendar(interior: Uint8Array, opts: DivinityCalendarOptions = {}): Promise<CalendarResult> {
   const problems: string[] = [];
   const PL = await import('pdf-lib');
+  if (opts.mode !== 'flat') return fieryCalendar(PL, interior, opts, problems);
   const src = await PL.PDFDocument.load(interior, { ignoreEncryption: true });
   const n = src.getPageCount();
   const padded = Math.max(4, Math.ceil(n / 4) * 4);
@@ -95,6 +111,73 @@ export async function imposeDivinityCalendar(interior: Uint8Array, opts: Divinit
   }
   return { interior: interiorOut, cover, pages: n, padded, sheets: padded / 4, problems };
 }
+
+/* ── Fiery mode: single pages, the TOP (spine) bleed trimmed off each ─────── */
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function fieryCalendar(PL: any, interior: Uint8Array, opts: DivinityCalendarOptions, problems: string[]): Promise<CalendarResult> {
+  const W = (opts.trimWIn ?? 10.25) * PT, H = (opts.trimHIn ?? 8.5) * PT, B = Math.max(0, opts.bleedIn ?? 0.125) * PT;
+  const doc = await PL.PDFDocument.load(interior, { ignoreEncryption: true });
+  const n = doc.getPageCount();
+  const padded = Math.max(4, Math.ceil(n / 4) * 4);
+  if (padded !== n) problems.push(`${n} interior page${n === 1 ? '' : 's'} — the booklet maker pads to ${padded} (${padded - n} blank${padded - n === 1 ? '' : 's'} at the end).`);
+  trimTopBleed(doc, W, H, B, problems, 'Interior');
+  doc.setTitle('Divinity Calendar — interior');
+  const interiorOut = await doc.save();
+  let cover: Uint8Array | null = null;
+  if (opts.cover?.length) {
+    try {
+      const cdoc = await PL.PDFDocument.load(opts.cover.slice(), { ignoreEncryption: true });
+      const cn = cdoc.getPageCount();
+      if (cn > 4) { problems.push(`The cover file has ${cn} pages; only the first 4 are used (front, inside front, inside back, back).`); while (cdoc.getPageCount() > 4) cdoc.removePage(4); }
+      trimTopBleed(cdoc, W, H, B, problems, 'Cover');
+      // Pad IN PLACE to the 4-page cover booklet: front, inside front, inside back, back.
+      const first = cdoc.getPage(0), size: [number, number] = [first.getWidth(), first.getHeight()];
+      const rot = first.getRotation().angle;
+      const blank = (at: number) => { const p = cdoc.insertPage(at, size); p.setRotation(PL.degrees(rot)); try { const t = first.getTrimBox(); p.setTrimBox(t.x, t.y, t.width, t.height); } catch { /* none */ } };
+      if (cn === 1) { blank(1); blank(2); blank(3); }
+      else if (cn === 2) { blank(1); blank(2); }           // page 2 of a 2-page cover is the BACK
+      else if (cn === 3) blank(3);
+      cdoc.setTitle('Divinity Calendar — cover');
+      cover = await cdoc.save();
+    } catch { problems.push('The cover file could not be read.'); }
+  }
+  return { interior: interiorOut, cover, pages: n, padded, sheets: padded / 4, problems };
+}
+
+/** Crop the top (spine) bleed off every page of `doc` in place, write the
+ *  TrimBox, and report pages whose trim is not W × H. Honours /Rotate: the
+ *  visual top edge is max-y at 0°, min-x at 90°, min-y at 180°, max-x at 270°. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function trimTopBleed(doc: any, W: number, H: number, B: number, problems: string[], what: string) {
+  let sizeWarned = false, noBleedWarned = false;
+  doc.getPages().forEach((pg: any, i: number) => {   // eslint-disable-line @typescript-eslint/no-explicit-any
+    const mb = pg.getMediaBox();
+    const rot = ((Math.round(pg.getRotation().angle / 90) * 90) % 360 + 360) % 360;
+    // The page's own trim if it has one inside the media box, else infer it.
+    let trim: { x: number; y: number; width: number; height: number } | null = null;
+    try { const t = pg.getTrimBox(); if (t.width > 1 && t.height > 1 && (Math.abs(t.width - mb.width) > 0.5 || Math.abs(t.height - mb.height) > 0.5) && t.x >= mb.x - 0.5 && t.y >= mb.y - 0.5) trim = t; } catch { /* none */ }
+    const vis = (w: number, h: number) => (rot === 90 || rot === 270 ? { w: h, h: w } : { w, h });   // as displayed
+    let b: number;
+    if (trim) b = Math.max(0, Math.min(trim.x - mb.x, trim.y - mb.y, mb.x + mb.width - trim.x - trim.width, mb.y + mb.height - trim.y - trim.height));
+    else {
+      const v = vis(mb.width, mb.height);
+      b = v.w >= W + 2 * B - 1 && v.h >= H + 2 * B - 1 ? B : 0;    // a page that is just the trim has no bleed to cut
+      trim = { x: mb.x + b, y: mb.y + b, width: mb.width - 2 * b, height: mb.height - 2 * b };
+    }
+    const tv = vis(trim.width, trim.height);
+    if (!sizeWarned && (Math.abs(tv.w - W) > 2 || Math.abs(tv.h - H) > 2)) { sizeWarned = true; problems.push(`${what} page ${i + 1} trims ${(tv.w / PT).toFixed(2)} × ${(tv.h / PT).toFixed(2)}", not ${(W / PT).toFixed(2)} × ${(H / PT).toFixed(2)}" — it is passed through at its own size, never rescaled.`); }
+    if (b <= 0.01) { if (!noBleedWarned) { noBleedWarned = true; problems.push(`${what} page ${i + 1} has no bleed; nothing trimmed off its top.`); } pg.setTrimBox(trim.x, trim.y, trim.width, trim.height); return; }
+    // Which media-space edge is the TOP of the page as it is seen.
+    let nx = mb.x, ny = mb.y, nw = mb.width, nh = mb.height;
+    if (rot === 0) nh -= b; else if (rot === 90) { nx += b; nw -= b; } else if (rot === 180) { ny += b; nh -= b; } else nw -= b;
+    pg.setMediaBox(nx, ny, nw, nh);
+    pg.setCropBox(nx, ny, nw, nh);
+    pg.setTrimBox(trim.x, trim.y, trim.width, trim.height);
+  });
+}
+
+/* ── Flat mode: the leaves imposed here ──────────────────────────────────── */
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 async function buildBook(PL: any, src: any, N: number, opts: DivinityCalendarOptions, problems: string[], what: string, order?: (number | null)[]): Promise<Uint8Array> {

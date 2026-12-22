@@ -143,7 +143,7 @@ export const TOOLS: Tool[] = [
   { slug: 'pdf-repair', name: 'PDF Repair', blurb: 'Rebuild and recover damaged PDFs.', category: 'advanced', engine: 'repair', inPlugin: true, cta: 'Repair a PDF' },
   { slug: 'divinity-stickers', name: 'Divinity Stickers', blurb: 'White under every sticker on the sheet, out as a flatbed TIFF.', category: 'make', engine: 'divinitystickers', inPlugin: true, cta: 'Print stickers' },
   { slug: 'divinity-pens', name: 'Divinity Pens', blurb: 'Text and a logo on every pen in the jig.', category: 'make', engine: 'divinitypens', inPlugin: true, cta: 'Print pens' },
-  { slug: 'divinity-calendar', name: 'Divinity Calendar', blurb: 'Top-fold wall calendar, 10.25 × 8.5, cover and interior PDFs.', category: 'make', engine: 'divinitycalendar', inPlugin: true, cta: 'Make a calendar' },
+  { slug: 'divinity-calendar', name: 'Divinity Calendar', blurb: 'Top-fold wall calendar, 10.25 × 8.5: Fiery-ready cover and interior PDFs.', category: 'make', engine: 'divinitycalendar', inPlugin: true, cta: 'Make a calendar' },
   { slug: 'divinity-lighter-case', name: 'Divinity Lighter Case', blurb: 'Art and text on the face of every lighter case in the jig.', category: 'make', engine: 'divinitylighters', inPlugin: true, cta: 'Print cases' },
   { slug: 'flatten-for-print', name: 'Flatten for Print', blurb: 'One flat image per page: no masks, groups or layers.', category: 'advanced', engine: 'flatten', inPlugin: true, cta: 'Flatten a PDF' },
   { slug: 'jdf-export', name: 'JDF / CIP4 Export', blurb: 'Emit a CIP4 JDF job ticket.', category: 'advanced', engine: 'jdf', inPlugin: true, featured: true, cta: 'Export JDF' },

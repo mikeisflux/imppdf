@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PDFDocument, PDFStream, PDFName, PDFArray } from 'pdf-lib';
+import { PDFDocument, PDFStream, PDFName, PDFArray, degrees } from 'pdf-lib';
 import { imposeDivinityCalendar, calendarSheetOrder } from '../src/lib/imposition-toolkit/divinity-calendar.ts';
 
 const PT = 72;
@@ -62,7 +62,7 @@ test('calendarSheetOrder: saddle-stitch pairs for 8 pages', () => {
 });
 
 test('imposeDivinityCalendar: 8 pages → 2 leaves on 12 × 18, front bottom upright, front top turned; long-edge back both turned', async () => {
-  const r = await imposeDivinityCalendar(await book(8), { addMarks: false });
+  const r = await imposeDivinityCalendar(await book(8), { mode: 'flat', addMarks: false });
   assert.equal(r.sheets, 2); assert.equal(r.padded, 8); assert.deepEqual(r.problems, []);
   assert.equal(r.cover, null);
   const doc = await PDFDocument.load(r.interior);
@@ -88,7 +88,7 @@ test('imposeDivinityCalendar: 8 pages → 2 leaves on 12 × 18, front bottom upr
 });
 
 test('imposeDivinityCalendar: short-edge flip puts the even page upright on TOP; padding and problems; no sheet = flat + bleed', async () => {
-  const r = await imposeDivinityCalendar(await book(8), { flip: 'short', sheetWIn: null, sheetHIn: null, bleedIn: 0.125, addMarks: false });
+  const r = await imposeDivinityCalendar(await book(8), { mode: 'flat', flip: 'short', sheetWIn: null, sheetHIn: null, bleedIn: 0.125, addMarks: false });
   assert.equal(r.padded, 8); assert.equal(r.sheets, 2);
   const doc = await PDFDocument.load(r.interior);
   const { width, height } = doc.getPage(0).getSize();
@@ -99,7 +99,7 @@ test('imposeDivinityCalendar: short-edge flip puts the even page upright on TOP;
   assert.ok(!even.turned && Math.abs(even.f - (B + H)) < 0.01, 'page 2 upright on the top panel');
   assert.ok(!odd.turned && Math.abs(odd.f - B) < 0.01, 'page 7 upright on the bottom panel');
   // A 6-page book pads to 8: sheet 1 carries 1, 8(blank), 2, 7(blank) — the blanks are simply not drawn.
-  const six = await imposeDivinityCalendar(await book(6), { addMarks: false });
+  const six = await imposeDivinityCalendar(await book(6), { mode: 'flat', addMarks: false });
   assert.equal(six.padded, 8); assert.ok(six.problems[0]!.includes('padded to 8'));
   assert.deepEqual((await placements(six.interior, 0)).map((p) => p.src), [1]);
   assert.deepEqual((await placements(six.interior, 1)).map((p) => p.src), [2]);
@@ -107,21 +107,21 @@ test('imposeDivinityCalendar: short-edge flip puts the even page upright on TOP;
 });
 
 test('imposeDivinityCalendar: a doc-bleed source lands with its TRIM on the panel at 1:1; a wrong trim is reported, not rescaled', async () => {
-  const r = await imposeDivinityCalendar(await book(4, 10.25, 8.5, 0.125), { addMarks: true });
+  const r = await imposeDivinityCalendar(await book(4, 10.25, 8.5, 0.125), { mode: 'flat', addMarks: true });
   assert.deepEqual(r.problems, []);
   const ox = (12 - 10.25) / 2 * PT, oy = 0.5 * PT, B = 0.125 * PT;
   const f0 = await placements(r.interior, 0);
   const p1 = f0.find((p) => p.src === 1)!;
   assert.ok(Math.abs(p1.a - 1) < 1e-6, 'never rescaled');
   assert.ok(Math.abs(p1.e - (ox - B)) < 0.01 && Math.abs(p1.f - (oy - B)) < 0.01, 'media box sits one bleed outside the panel so the trim is on it');
-  const wrong = await imposeDivinityCalendar(await book(4, 8, 6), {});
+  const wrong = await imposeDivinityCalendar(await book(4, 8, 6), { mode: 'flat' });
   assert.ok(wrong.problems.some((m) => m.includes('8.00 × 6.00') && m.includes('never rescaled')));
   const w0 = await placements(wrong.interior, 0);
   assert.ok(Math.abs(w0[0]!.a - 1) < 1e-6);
 });
 
 test('imposeDivinityCalendar: the cover is its own 2-page PDF — front bottom, back turned on top; 2-page cover = front + back; 1 page = front only', async () => {
-  const r = await imposeDivinityCalendar(await book(4), { cover: await book(4, 10.25, 8.5), addMarks: false });
+  const r = await imposeDivinityCalendar(await book(4), { mode: 'flat', cover: await book(4, 10.25, 8.5), addMarks: false });
   assert.ok(r.cover);
   const cdoc = await PDFDocument.load(r.cover!);
   assert.equal(cdoc.getPageCount(), 2);
@@ -129,12 +129,65 @@ test('imposeDivinityCalendar: the cover is its own 2-page PDF — front bottom, 
   assert.deepEqual(f.map((p) => [p.src, p.turned]).sort(), [[1, false], [4, true]]);
   const b = await placements(r.cover!, 1);
   assert.deepEqual(b.map((p) => p.src).sort(), [2, 3]);
-  const two = await imposeDivinityCalendar(await book(4), { cover: await book(2), addMarks: false });
+  const two = await imposeDivinityCalendar(await book(4), { mode: 'flat', cover: await book(2), addMarks: false });
   const tf = await placements(two.cover!, 0);
   assert.deepEqual(tf.map((p) => [p.src, p.turned]).sort(), [[1, false], [2, true]], 'page 2 of a 2-page cover is the BACK cover');
   assert.equal((await placements(two.cover!, 1)).length, 0, 'insides blank');
-  const one = await imposeDivinityCalendar(await book(4), { cover: await book(1), addMarks: false });
+  const one = await imposeDivinityCalendar(await book(4), { mode: 'flat', cover: await book(1), addMarks: false });
   assert.equal((await placements(one.cover!, 0)).length, 1);
-  const five = await imposeDivinityCalendar(await book(4), { cover: await book(5), addMarks: false });
+  const five = await imposeDivinityCalendar(await book(4), { mode: 'flat', cover: await book(5), addMarks: false });
   assert.ok(five.problems.some((m) => m.includes('only the first 4')));
+});
+
+test('fiery mode (default): single pages in order, the TOP bleed trimmed off every page, TrimBox written, nothing padded', async () => {
+  const r = await imposeDivinityCalendar(await book(6, 10.25, 8.5, 0.125));
+  assert.equal(r.pages, 6); assert.equal(r.padded, 8); assert.equal(r.sheets, 2); assert.equal(r.cover, null);
+  assert.ok(r.problems.some((m) => m.includes('pads to 8')));
+  const doc = await PDFDocument.load(r.interior);
+  assert.equal(doc.getPageCount(), 6, 'the Fiery pads, not the file');
+  const B = 0.125 * PT;
+  for (const pg of doc.getPages()) {
+    const m = pg.getMediaBox(), t = pg.getTrimBox();
+    assert.ok(Math.abs(m.width - 10.5 * PT) < 0.01 && Math.abs(m.height - (8.75 * PT - B)) < 0.01, 'only the top bleed removed');
+    assert.ok(Math.abs(m.x) < 0.01 && Math.abs(m.y) < 0.01, 'bottom and sides keep their bleed');
+    assert.ok(Math.abs(t.x - B) < 0.01 && Math.abs(t.y - B) < 0.01 && Math.abs(t.width - 10.25 * PT) < 0.01 && Math.abs(t.height - 8.5 * PT) < 0.01);
+    assert.ok(Math.abs(t.y + t.height - (m.y + m.height)) < 0.01, 'the trim is flush with the new top edge');
+  }
+  // Page content is untouched (edited in place): every page still carries its marker.
+  const p = await placements(r.interior, 0);
+  assert.equal(p.length, 0, 'no embedded forms — pages are the originals');
+});
+
+test('fiery mode: a page with no bleed is left whole and reported; a wrong trim is reported; /Rotate 90 trims the visual top (min x)', async () => {
+  const r = await imposeDivinityCalendar(await book(4));
+  const doc = await PDFDocument.load(r.interior);
+  assert.ok(Math.abs(doc.getPage(0).getMediaBox().height - 8.5 * PT) < 0.01);
+  assert.ok(r.problems.some((m) => m.includes('no bleed')));
+  const wrong = await imposeDivinityCalendar(await book(4, 8, 6, 0.125));
+  assert.ok(wrong.problems.some((m) => m.includes('8.00 × 6.00') && m.includes('never rescaled')));
+  // Portrait media + /Rotate 90 displayed landscape: the displayed top edge is the media box's LEFT edge.
+  const d = await PDFDocument.create();
+  const pg = d.addPage([8.75 * PT, 10.5 * PT]); pg.setRotation(degrees(90)); pg.setTrimBox(9, 9, 8.5 * PT, 10.25 * PT);
+  const rr = await imposeDivinityCalendar(await d.save());
+  assert.ok(!rr.problems.some((m) => m.includes('trims') || m.includes('no bleed')), rr.problems.join(' | '));
+  const m = (await PDFDocument.load(rr.interior)).getPage(0).getMediaBox();
+  assert.ok(Math.abs(m.x - 9) < 0.01 && Math.abs(m.width - (8.75 * PT - 9)) < 0.01 && Math.abs(m.height - 10.5 * PT) < 0.01);
+});
+
+test('fiery mode: the cover is its own 4-page PDF — 2 pages become front, blank, blank, back; 5 pages are cut to 4; 1 page is front + 3 blanks', async () => {
+  const two = await imposeDivinityCalendar(await book(4, 10.25, 8.5, 0.125), { cover: await book(2, 10.25, 8.5, 0.125) });
+  const cd = await PDFDocument.load(two.cover!);
+  assert.equal(cd.getPageCount(), 4);
+  const marker = async (i: number) => (await placements(two.cover!, i)).length;   // 0 either way; use the content stream instead
+  void marker;
+  const sizes = cd.getPages().map((p) => [Math.round(p.getWidth()), Math.round(p.getHeight())]);
+  assert.deepEqual(sizes, [[756, 621], [756, 621], [756, 621], [756, 621]], 'blanks are the trimmed page size');
+  const hasInk = cd.getPages().map((p) => (p.node.normalizedEntries().Contents?.size() ?? 0) > 0);
+  assert.deepEqual(hasInk, [true, false, false, true]);
+  const five = await imposeDivinityCalendar(await book(4, 10.25, 8.5, 0.125), { cover: await book(5, 10.25, 8.5, 0.125) });
+  assert.equal((await PDFDocument.load(five.cover!)).getPageCount(), 4);
+  assert.ok(five.problems.some((m) => m.includes('only the first 4')));
+  const one = await imposeDivinityCalendar(await book(4, 10.25, 8.5, 0.125), { cover: await book(1, 10.25, 8.5, 0.125) });
+  const od = await PDFDocument.load(one.cover!);
+  assert.deepEqual(od.getPages().map((p) => (p.node.normalizedEntries().Contents?.size() ?? 0) > 0), [true, false, false, false]);
 });

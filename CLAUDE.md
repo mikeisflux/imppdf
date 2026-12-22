@@ -398,20 +398,29 @@ by explicit owner instruction — do not "fix" it to combine pages.
 - **Divinity Calendar** (`divinity-calendar.ts`, step `divinitycalendar`) is
   a saddle-stitched WALL calendar: **10.25 × 8.5" landscape pages (owner: the
   long edge horizontal after folding), folded and stapled along the TOP edge**
-  so it hangs from the fold and opens upward. One leaf = a 10.25 × 17 flat,
-  two panels stacked, saddle-stitch order (sheet k: front = pages 2k+1 and
-  N−2k, back = 2k+2 and N−2k−1), padded to a multiple of 4. **Every panel is
-  turned the way it HANGS**: front side, bottom panel = the odd page upright,
-  top panel = its mate turned 180°; the back side for a LONG-edge duplex has
-  BOTH panels turned (short-edge: both upright, even page on top) — `flip`
-  is on the step, default long. **Two PDFs**: the pipeline carries the
-  INTERIOR; the COVER (4 pages front / inside front / inside back / back; 2 =
-  front + back; 1 = front only) is the panel's own upload and its own
-  download, or both zipped. Each page's TRIM is centred on its panel at 1:1 —
-  never rescaled (a wrong trim is reported). Output page = the press sheet
-  (default 12 × 18: a 10.25 × 17 flat with bleed does NOT fit 11 × 17; the
-  pbcover lesson — never leave the page as the flat itself), crop marks +
-  dashed fold ticks outside the bleed, TrimBox = the flat.
+  so it hangs from the fold and opens upward. **Default output is FIERY-STYLE
+  (owner, 2026-12-22: "it's just like the fiery booklet one we made so
+  whatever that one is")**: the Fiery's booklet maker folds, so the tool
+  outputs SINGLE pages in reading order and only trims the SPINE-side bleed —
+  and on a top fold the spine is the **TOP edge of EVERY page** (a leaf turned
+  over a horizontal staple keeps its top at the top; no recto/verso
+  alternation). Edited IN PLACE like `fieryBooklet` (colour context kept),
+  TrimBox written, bleed read off the page's TrimBox else the step's figure,
+  a page with no bleed is left whole and reported, `/Rotate` honoured (top =
+  max-y / min-x / min-y / max-x at 0/90/180/270). Nothing padded — the Fiery
+  pads. **Two PDFs**: the pipeline carries the INTERIOR; the COVER is the
+  panel's own upload and its own download (or both zipped), always 4 single
+  pages — front, inside front, inside back, back; a 2-page upload is front,
+  blank, blank, BACK; 1 = front + 3 blanks; >4 cut to 4 — so it runs as a
+  one-sheet booklet. `mode: 'flat'` (on the panel) instead imposes the leaves
+  here: one leaf = a 10.25 × 17 flat, two panels stacked, saddle-stitch order
+  (sheet k: front = pages 2k+1 and N−2k, back = 2k+2 and N−2k−1), padded to a
+  multiple of 4, **every panel turned the way it HANGS** (front: odd page
+  upright below, its mate turned 180° above; long-edge back both turned,
+  short-edge both upright, even on top — `flip`), each trim centred on its
+  panel at 1:1, never rescaled, on a 12 × 18 press sheet (a 10.25 × 17 flat
+  with bleed does NOT fit 11 × 17; the pbcover lesson) with crop marks + fold
+  ticks, TrimBox = the flat.
 - **Replace Pages** (`replace-pages.ts`, step `replacepages`) swaps chosen
   pages of the working document for pages from uploaded PDFs: rows of
   (page, upload, its page or all of its pages). Owner: "assume the values I

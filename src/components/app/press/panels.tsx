@@ -3466,7 +3466,8 @@ function DivinityCalendarPanel({ s, up, sourceBytes, pageCount = 0, unit, onUnit
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const cover = s.cover as { name?: string; bytes?: Uint8Array; pages?: number } | null | undefined;
-  const sig = `${s.trimWIn}|${s.trimHIn}|${s.bleedIn}|${s.sheet}|${s.flip}|${cover?.bytes?.length ?? 0}`;
+  const fiery = s.mode !== 'flat';
+  const sig = `${s.mode}|${s.trimWIn}|${s.trimHIn}|${s.bleedIn}|${s.sheet}|${s.flip}|${cover?.bytes?.length ?? 0}`;
   useEffect(() => {
     if (!sourceBytes) { setRep(null); return; }
     let dead = false;
@@ -3513,15 +3514,20 @@ function DivinityCalendarPanel({ s, up, sourceBytes, pageCount = 0, unit, onUnit
   return (
     <>
       <div className="pe-note" style={{ marginBottom: 12 }}>
-        A wall calendar that hangs from its fold: <b>{s.trimWIn ?? 10.25} × {s.trimHIn ?? 8.5}&quot;</b> landscape pages, saddle-stitched along the TOP edge. The working file is the <b>interior</b> in reading order (page 1 is what shows first under the cover). Each leaf is one {s.trimWIn ?? 10.25} × {2 * (s.trimHIn ?? 8.5)}&quot; sheet, printed both sides, every panel turned the way it hangs.
+        A wall calendar that hangs from its fold: <b>{s.trimWIn ?? 10.25} × {s.trimHIn ?? 8.5}&quot;</b> landscape pages, saddle-stitched along the TOP edge. The working file is the <b>interior</b> in reading order (page 1 is what shows first under the cover).
       </div>
-      <Section label="// INTERIOR" help="The loaded PDF, in reading order. Padded to a multiple of 4 with blanks at the end. Each page's trim is centred on its panel at 1:1 — never rescaled.">
+      <Section label="// OUTPUT" help="Fiery: like the Fiery Booklet tool — single pages in order, only the spine-side bleed trimmed (the TOP edge of every page on a top fold), and the press's booklet maker folds, turns and pads. Flat: the 10.25 × 17 leaves are imposed here for a press that does not.">
+        <Radio label="Fiery single pages" sub="Top bleed trimmed; the booklet maker folds" on={fiery} onSelect={() => up({ mode: 'fiery' })} />
+        <Radio label="Imposed leaves" sub="10.25 × 17 flats on a press sheet" on={!fiery} onSelect={() => up({ mode: 'flat' })} />
+        {fiery ? <div className="pe-note" style={{ marginTop: 6 }}>Set the booklet maker to saddle stitch, <b>top</b> binding, {s.trimWIn ?? 10.25} × {s.trimHIn ?? 8.5}&quot; pages; it pads to a multiple of 4 itself. Bleed stays on the other three edges.</div> : null}
+      </Section>
+      <Section label="// INTERIOR" help={fiery ? "The loaded PDF, in reading order, passed through at its own size with the top bleed cut off each page. The booklet maker pads to a multiple of 4." : "The loaded PDF, in reading order. Padded to a multiple of 4 with blanks at the end. Each page's trim is centred on its panel at 1:1 — never rescaled."}>
         {!sourceBytes ? <div className="pe-note">Load the interior PDF to see the sheet count.</div>
-          : rep ? <div className="pe-note"><b>{pageCount} pages → {rep.sheets} leaf{rep.sheets === 1 ? '' : 'ves'}</b> ({rep.padded} pages padded), {rep.sheets * 2} press sides.</div>
+          : rep ? <div className="pe-note"><b>{pageCount} pages → {rep.sheets} sheet{rep.sheets === 1 ? '' : 's'}</b>{rep.padded !== pageCount ? ` (${rep.padded} with the booklet maker's blanks)` : ''}, {rep.sheets * 2} press sides.</div>
           : <div className="pe-note">Reading…</div>}
         {rep?.problems.length ? <div className="pe-gang-warn" style={{ marginTop: 6 }}>{rep.problems.map((m) => <div key={m}>⚠ {m}</div>)}</div> : null}
       </Section>
-      <Section label="// COVER" help="A separate PDF on heavier stock: 4 pages — front, inside front, inside back, back. 2 pages = front and back with blank insides; 1 page = the front only. Comes out as its own PDF.">
+      <Section label="// COVER" help="A separate PDF on heavier stock: 4 pages — front, inside front, inside back, back. 2 pages = front and back with blank insides; 1 page = the front only. Comes out as its own PDF (in Fiery mode always 4 single pages, so it runs as a one-sheet booklet).">
         {cover?.bytes
           ? <div className="pe-row" style={{ gap: 8, alignItems: 'center' }}><span className="pe-note" style={{ margin: 0, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>✓ {cover.name} · {coverPages} page{coverPages === 1 ? '' : 's'}: {coverHow}</span><button className="pe-chipbtn" onClick={pickCover}>Replace</button><button className="pe-chipbtn" onClick={() => up({ cover: null })}>Remove</button></div>
           : <button className="pe-btn" onClick={pickCover}>Upload cover PDF…</button>}
@@ -3532,10 +3538,11 @@ function DivinityCalendarPanel({ s, up, sourceBytes, pageCount = 0, unit, onUnit
         {err ? <div className="pe-note" style={{ color: '#c0392b' }}>{err}</div> : null}
         <div className="pe-note" style={{ marginTop: 8 }}>The main Download button gives the <b>interior</b>; the cover is built here from the same settings.</div>
       </Section>
-      <Section label="// PAGE &amp; SHEET" help="The finished page, its bleed, and the press sheet the leaf is centred on. A 10.25 × 17 leaf with bleed needs 12 × 18 — on 11 × 17 the bleed and marks are clipped.">
+      <Section label="// PAGE &amp; SHEET" help={fiery ? "The finished page and its bleed. The bleed is read off each page's TrimBox when it has one; this figure is used when it does not." : "The finished page, its bleed, and the press sheet the leaf is centred on. A 10.25 × 17 leaf with bleed needs 12 × 18 — on 11 × 17 the bleed and marks are clipped."}>
         <div className="pe-row"><span className="pe-label pe-w96">Page width</span><NumIn valueIn={s.trimWIn ?? 10.25} unit={unit} onIn={(v) => up({ trimWIn: v })} /><UnitSel unit={unit} onChange={onUnit} /></div>
         <div className="pe-row"><span className="pe-label pe-w96">Page height</span><NumIn valueIn={s.trimHIn ?? 8.5} unit={unit} onIn={(v) => up({ trimHIn: v })} /><UnitSel unit={unit} onChange={onUnit} /></div>
         <div className="pe-row"><span className="pe-label pe-w96">Bleed</span><NumIn valueIn={s.bleedIn ?? 0.125} unit={unit} onIn={(v) => up({ bleedIn: v })} /><UnitSel unit={unit} onChange={onUnit} /></div>
+        {fiery ? null : <>
         <div className="pe-row" style={{ gap: 8, alignItems: 'center', marginTop: 6 }}>
           <span className="pe-label pe-w96">Press sheet</span>
           <select className="pe-select" value={s.sheet ?? '12x18'} onChange={(e) => up({ sheet: e.target.value })} style={{ width: 200 }}>
@@ -3553,11 +3560,12 @@ function DivinityCalendarPanel({ s, up, sourceBytes, pageCount = 0, unit, onUnit
           </select>
         </div>
         <div className="pe-note" style={{ marginTop: 6 }}>Backs are laid for the flip the press makes. Long edge: both back panels turned 180°. Short edge: both upright. Get it wrong and every other page hangs upside down.</div>
+        </>}
       </Section>
-      <Section label="// MARKS" help="Crop marks at the leaf's corners and dashed fold ticks at the fold, all outside the bleed.">
+      {fiery ? null : <Section label="// MARKS" help="Crop marks at the leaf's corners and dashed fold ticks at the fold, all outside the bleed.">
         <Check icon="crop" label="Crop marks" checked={s.addMarks !== false} onChange={(v) => up({ addMarks: v })} />
         <Check icon="registration" label="Fold ticks" sub="Dashed, at the fold line, both sides" checked={s.foldTicks !== false} onChange={(v) => up({ foldTicks: v })} />
-      </Section>
+      </Section>}
     </>
   );
 }
