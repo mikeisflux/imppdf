@@ -3460,6 +3460,45 @@ function ReplacePagesPanel({ s, up, pageCount = 0 }: PanelProps) {
   );
 }
 
+/* ── Art Print to TC ──────────────────────────────────────────────────────── */
+function ArtPrintToCardPanel({ s, up, unit, onUnit, pageCount = 0 }: PanelProps) {
+  const fit: string = s.fit ?? 'cover';
+  const cw = s.cardWIn ?? 2.5, ch = s.cardHIn ?? 3.5, b = s.bleedIn ?? 0.0625;
+  return (
+    <>
+      <div className="pe-note" style={{ marginBottom: 12 }}>
+        Cuts the <b>{s.artWIn ?? 11} × {s.artHIn ?? 17}&quot;</b> art out of its canvas and makes it a <b>{cw} × {ch}&quot;</b> trading card with a {b}&quot; bleed. Every page of the file becomes one card{pageCount ? ` — ${pageCount} here` : ''}.
+      </div>
+      <Section label="// ART ON THE CANVAS" help="Where the art sits on the print. A print that carries a TrimBox (the Art Prints tool writes one) is cut at it; otherwise a box of this size centred on the page is cut out. The canvas, its margins and its cut marks never come through.">
+        <div className="pe-row"><span className="pe-label pe-w96">Art width</span><NumIn valueIn={s.artWIn ?? 11} unit={unit} onIn={(v) => up({ artWIn: v })} /><UnitSel unit={unit} onChange={onUnit} /></div>
+        <div className="pe-row"><span className="pe-label pe-w96">Art height</span><NumIn valueIn={s.artHIn ?? 17} unit={unit} onIn={(v) => up({ artHIn: v })} /><UnitSel unit={unit} onChange={onUnit} /></div>
+        <div className="pe-row" style={{ gap: 8, flexWrap: 'wrap', marginTop: 6 }}>
+          {([[11, 17, '11 × 17'], [6.63, 10.25, 'Comic 6.63 × 10.25'], [8.5, 11, '8.5 × 11']] as [number, number, string][]).map(([w, h, l]) => (
+            <button key={l} className="pe-btn" style={pickStyle(Math.abs((s.artWIn ?? 11) - w) < 0.01 && Math.abs((s.artHIn ?? 17) - h) < 0.01)} onClick={() => up({ artWIn: w, artHIn: h })}>{l}</button>
+          ))}
+        </div>
+      </Section>
+      <Section label="// CARD" help="The finished card and its bleed. The output page is card + bleed all round, with the card written as the TrimBox so the card tools take it as the cell.">
+        <div className="pe-row"><span className="pe-label pe-w96">Card width</span><NumIn valueIn={cw} unit={unit} onIn={(v) => up({ cardWIn: v })} /><UnitSel unit={unit} onChange={onUnit} /></div>
+        <div className="pe-row"><span className="pe-label pe-w96">Card height</span><NumIn valueIn={ch} unit={unit} onIn={(v) => up({ cardHIn: v })} /><UnitSel unit={unit} onChange={onUnit} /></div>
+        <div className="pe-row"><span className="pe-label pe-w96">Bleed</span><NumIn valueIn={b} unit={unit} onIn={(v) => up({ bleedIn: v })} /><UnitSel unit={unit} onChange={onUnit} /></div>
+        <div className="pe-row" style={{ gap: 8, flexWrap: 'wrap', marginTop: 6 }}>
+          {([[2.5, 3.5, 'Trading 2.5 × 3.5'], [3.5, 2.5, 'Landscape 3.5 × 2.5'], [2.48, 3.46, '63 × 88 mm']] as [number, number, string][]).map(([w, h, l]) => (
+            <button key={l} className="pe-btn" style={pickStyle(Math.abs(cw - w) < 0.01 && Math.abs(ch - h) < 0.01)} onClick={() => up({ cardWIn: w, cardHIn: h })}>{l}</button>
+          ))}
+        </div>
+        <div className="pe-note" style={{ marginTop: 6 }}>Output page {(cw + 2 * b).toFixed(4).replace(/0+$/, '').replace(/\.$/, '')} × {(ch + 2 * b).toFixed(4).replace(/0+$/, '').replace(/\.$/, '')}&quot;, trim {cw} × {ch}&quot;.</div>
+      </Section>
+      <Section label="// FIT" help="An 11 × 17 is taller than a 2.5 × 3.5 card. Fill scales it to cover the card and its bleed, trimming a little off the long ends evenly, so the bleed is real art. Contain keeps the whole print inside the card with the card's own margins. Stretch fills the box exactly.">
+        <Radio label="Fill the card" sub="Cover the card + bleed; the long ends are cropped evenly" on={fit === 'cover'} onSelect={() => up({ fit: 'cover' })} />
+        <Radio label="Keep the whole print" sub="Contained inside the card; margins where it does not fill" on={fit === 'contain'} onSelect={() => up({ fit: 'contain' })} />
+        <Radio label="Stretch" sub="Fills the box exactly, proportions change" on={fit === 'stretch'} onSelect={() => up({ fit: 'stretch' })} />
+        <Check label="Turn the art to suit the card" sub="A landscape print goes on a portrait card turned 90°" checked={s.autoRotate !== false} onChange={(v) => up({ autoRotate: v })} />
+      </Section>
+    </>
+  );
+}
+
 /* ── Divinity Calendar ─────────────────────────────────────────────────────── */
 function DivinityCalendarPanel({ s, up, sourceBytes, pageCount = 0, unit, onUnit }: PanelProps) {
   const [rep, setRep] = useState<{ sheets: number; padded: number; pages: number; coverPages: number[]; problems: string[] } | null>(null);
@@ -4256,6 +4295,7 @@ export function StepPanelBody(props: PanelProps & { type: StepType }) {
   if (type === 'divinitylighters') return <DivinityLightersPanel {...props} />;
   if (type === 'replacepages') return <ReplacePagesPanel {...props} />;
   if (type === 'divinitycalendar') return <DivinityCalendarPanel {...props} />;
+  if (type === 'artprinttc') return <ArtPrintToCardPanel {...props} />;
   if (type === 'divinitycards') return <DivinityCardsPanel {...props} />;
   if (type === 'a4bizcards') return <BusinessCardsPanel {...props} />;
   if (type === 'raisedmetal') return <RaisedMetalPanel {...props} />;

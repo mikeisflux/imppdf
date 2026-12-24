@@ -395,6 +395,18 @@ by explicit owner instruction — do not "fix" it to combine pages.
   as one uniform coat, bare metal included — the face mask is a second
   render of the faces alone (`facesOnly`), never a rectangle. **NOT
   mirrored**: the case is printed as it is seen. No layer files.
+- **Art Print to TC** (`art-print-to-card.ts`, step `artprinttc`) takes the
+  shop's art print — an 11 × 17 on a 12 × 18 canvas — cuts the art OUT of
+  the canvas (the page's TrimBox when it has one smaller than the page, else
+  the typed art size centred on the page; only that box is embedded, so the
+  canvas, its margins and its cut marks never come through) and makes it a
+  2.5 × 3.5 trading card with a SMALL bleed (default 1/16"): COVER-fitted
+  into card + bleed by default (an 11 × 17 is taller than the card, so the
+  long ends lose a little, evenly, and the bleed is real art, never white),
+  Contain and Stretch on the panel, a landscape print turned 90° onto a
+  portrait card (`autoRotate`). Output page = the bleed box, TrimBox = the
+  card, BleedBox = the page, so the card tools take the trim as the cell.
+  Every page of the file is a card; Batch runs it per file.
 - **Divinity Calendar** (`divinity-calendar.ts`, step `divinitycalendar`) is
   a saddle-stitched WALL calendar: **10.25 × 8.5" landscape pages (owner: the
   long edge horizontal after folding), folded and stapled along the TOP edge**

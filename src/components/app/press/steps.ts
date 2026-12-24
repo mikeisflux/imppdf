@@ -32,7 +32,7 @@ export type StepType =
   | 'collating' | 'omr' | 'gathering' | 'laymarks' | 'watermark' | 'pagenumbers'
   | 'stickers' | 'calendar' | 'insertpages' | 'mix' | 'nudge' | 'backdrop'
   | 'coloreffects' | 'colormanage' | 'barcode' | 'dimensions' | 'whitevarnish'
-  | 'braille' | 'editpdf' | 'pdfx' | 'fierybooklet' | 'fieryserial' | 'replicate' | 'indexcard' | 'artprint' | 'prooflabel' | 'removebg' | 'pbcover' | 'raisedmetal' | 'divinitybox' | 'pdfrepair' | 'mediafix' | 'divinitycards' | 'a4bizcards' | 'flatten' | 'divinitypens' | 'divinitystickers' | 'divinitylighters' | 'replacepages' | 'divinitycalendar';
+  | 'braille' | 'editpdf' | 'pdfx' | 'fierybooklet' | 'fieryserial' | 'replicate' | 'indexcard' | 'artprint' | 'prooflabel' | 'removebg' | 'pbcover' | 'raisedmetal' | 'divinitybox' | 'pdfrepair' | 'mediafix' | 'divinitycards' | 'a4bizcards' | 'flatten' | 'divinitypens' | 'divinitystickers' | 'divinitylighters' | 'replacepages' | 'divinitycalendar' | 'artprinttc';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type StepSettings = Record<string, any>;
@@ -119,6 +119,12 @@ export function defaultSettings(type: StepType): StepSettings {
          (first 2 + last 2 pages by default) is its own PDF either way. */
       return { mode: 'fiery', coverFrom: 'file4', trimWIn: 10.25, trimHIn: 8.5, bleedIn: 0.125, sheet: '12x18', flip: 'long',
         cover: null, addMarks: true, foldTicks: true, markLenIn: 0.43, markOffIn: 0.125, markWeightPt: 0.25 };
+    case 'artprinttc':
+      /* Art Print to TC (art-print-to-card.ts): the 11 × 17 art is cut out of
+         its 12 × 18 canvas (the page's TrimBox, else the typed size centred)
+         and COVER-fitted into a 2.5 × 3.5 card plus a 1/16" bleed; the output
+         page is the bleed box with TrimBox = the card. */
+      return { artWIn: 11, artHIn: 17, cardWIn: 2.5, cardHIn: 3.5, bleedIn: 0.0625, fit: 'cover', autoRotate: true };
     case 'replacepages':
       /* Swap chosen pages for pages from uploaded PDFs (replace-pages.ts).
          Rows: which page, which upload, which page of it (or all of it). The
@@ -884,6 +890,14 @@ export async function runPipeline(bytes: Uint8Array, steps: WorkflowStep[], forE
         // The pipeline carries the INTERIOR; the cover PDF is the panel's own download.
         const { imposeDivinityCalendar } = await import('@/lib/imposition-toolkit/divinity-calendar');
         b = (await imposeDivinityCalendar(b, calendarOpts(s, false))).interior;
+        break;
+      }
+      case 'artprinttc': {
+        const { artPrintToCard } = await import('@/lib/imposition-toolkit/art-print-to-card');
+        b = (await artPrintToCard(b, {
+          artWIn: s.artWIn ?? 11, artHIn: s.artHIn ?? 17, cardWIn: s.cardWIn ?? 2.5, cardHIn: s.cardHIn ?? 3.5,
+          bleedIn: s.bleedIn ?? 0.0625, fit: s.fit === 'contain' || s.fit === 'stretch' ? s.fit : 'cover', autoRotate: s.autoRotate !== false,
+        })).bytes;
         break;
       }
       case 'replacepages': {

@@ -25,6 +25,7 @@ const PLUGIN_TO_PRESS_OP: Record<string, string> = {
   divinitylighters: 'divinitylighters',
   replacepages: 'replacepages',
   divinitycalendar: 'divinitycalendar',
+  artprinttc: 'artprinttc',
 };
 
 interface Entitlement {
