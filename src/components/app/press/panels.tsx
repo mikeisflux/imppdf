@@ -3463,7 +3463,7 @@ function ReplacePagesPanel({ s, up, pageCount = 0 }: PanelProps) {
 /* ── Art Print to TC ──────────────────────────────────────────────────────── */
 function ArtPrintToCardPanel({ s, up, unit, onUnit, pageCount = 0 }: PanelProps) {
   const fit: string = s.fit ?? 'cover';
-  const cw = s.cardWIn ?? 2.5, ch = s.cardHIn ?? 3.5, b = s.bleedIn ?? 0.0625;
+  const cw = s.cardWIn ?? 2.5, ch = s.cardHIn ?? 3.5, b = s.bleedIn ?? 0.125;
   return (
     <>
       <div className="pe-note" style={{ marginBottom: 12 }}>

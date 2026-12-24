@@ -122,9 +122,9 @@ export function defaultSettings(type: StepType): StepSettings {
     case 'artprinttc':
       /* Art Print to TC (art-print-to-card.ts): the 11 × 17 art is cut out of
          its 12 × 18 canvas (the page's TrimBox, else the typed size centred)
-         and COVER-fitted into a 2.5 × 3.5 card plus a 1/16" bleed; the output
+         and COVER-fitted into a 2.5 × 3.5 card plus a 1/8" bleed; the output
          page is the bleed box with TrimBox = the card. */
-      return { artWIn: 11, artHIn: 17, cardWIn: 2.5, cardHIn: 3.5, bleedIn: 0.0625, fit: 'cover', autoRotate: true };
+      return { artWIn: 11, artHIn: 17, cardWIn: 2.5, cardHIn: 3.5, bleedIn: 0.125, fit: 'cover', autoRotate: true };
     case 'replacepages':
       /* Swap chosen pages for pages from uploaded PDFs (replace-pages.ts).
          Rows: which page, which upload, which page of it (or all of it). The
@@ -896,7 +896,7 @@ export async function runPipeline(bytes: Uint8Array, steps: WorkflowStep[], forE
         const { artPrintToCard } = await import('@/lib/imposition-toolkit/art-print-to-card');
         b = (await artPrintToCard(b, {
           artWIn: s.artWIn ?? 11, artHIn: s.artHIn ?? 17, cardWIn: s.cardWIn ?? 2.5, cardHIn: s.cardHIn ?? 3.5,
-          bleedIn: s.bleedIn ?? 0.0625, fit: s.fit === 'contain' || s.fit === 'stretch' ? s.fit : 'cover', autoRotate: s.autoRotate !== false,
+          bleedIn: s.bleedIn ?? 0.125, fit: s.fit === 'contain' || s.fit === 'stretch' ? s.fit : 'cover', autoRotate: s.autoRotate !== false,
         })).bytes;
         break;
       }

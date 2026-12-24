@@ -400,7 +400,7 @@ by explicit owner instruction — do not "fix" it to combine pages.
   the canvas (the page's TrimBox when it has one smaller than the page, else
   the typed art size centred on the page; only that box is embedded, so the
   canvas, its margins and its cut marks never come through) and makes it a
-  2.5 × 3.5 trading card with a SMALL bleed (default 1/16"): COVER-fitted
+  2.5 × 3.5 trading card with a SMALL bleed (default 1/8", owner): COVER-fitted
   into card + bleed by default (an 11 × 17 is taller than the card, so the
   long ends lose a little, evenly, and the bleed is real art, never white),
   Contain and Stretch on the panel, a landscape print turned 90° onto a

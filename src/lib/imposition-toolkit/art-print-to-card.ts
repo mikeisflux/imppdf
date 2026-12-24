@@ -8,7 +8,7 @@
  * on the page. Only that box is embedded (pdf-lib's bounding box clips the
  * form), so nothing of the canvas, its marks or its margins comes through.
  * The art is then fitted into the card-plus-bleed box (default 2.5 × 3.5 +
- * 1/16" all round = 2.625 × 3.625) — COVER by default: scaled to fill the
+ * 1/8" all round = 2.75 × 3.75) — COVER by default: scaled to fill the
  * box and centred, so an 11 × 17 (0.647) loses a little off its long ends to
  * the 0.724 box and the bleed is real art, never white; CONTAIN keeps the
  * whole picture inside the box with the card's own margins; STRETCH fills
@@ -21,7 +21,7 @@ export interface ArtPrintToCardOptions {
   artHIn?: number;      // (default 17)
   cardWIn?: number;     // default 2.5
   cardHIn?: number;     // default 3.5
-  bleedIn?: number;     // default 0.0625 ("a small bleed")
+  bleedIn?: number;     // default 0.125 (owner: "make it 1/8 inch")
   fit?: 'cover' | 'contain' | 'stretch';
   /** Turn the art 90° when that matches the card's orientation better (default true). */
   autoRotate?: boolean;
@@ -39,7 +39,7 @@ export async function artPrintToCard(bytes: Uint8Array, opts: ArtPrintToCardOpti
   const { PDFDocument, degrees } = await import('pdf-lib');
   const problems: string[] = [];
   const artW = (opts.artWIn ?? 11) * PT, artH = (opts.artHIn ?? 17) * PT;
-  const cardW = (opts.cardWIn ?? 2.5) * PT, cardH = (opts.cardHIn ?? 3.5) * PT, B = Math.max(0, opts.bleedIn ?? 0.0625) * PT;
+  const cardW = (opts.cardWIn ?? 2.5) * PT, cardH = (opts.cardHIn ?? 3.5) * PT, B = Math.max(0, opts.bleedIn ?? 0.125) * PT;
   const boxW = cardW + 2 * B, boxH = cardH + 2 * B;
   const fit = opts.fit ?? 'cover';
   const src = await PDFDocument.load(bytes, { ignoreEncryption: true });
