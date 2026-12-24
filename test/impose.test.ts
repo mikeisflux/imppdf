@@ -740,3 +740,98 @@ test('card size: a doc-bleed page whose trim is another size is scaled onto the 
   assert.ok(Math.abs(card[0]![0] - 3 * 72 / trimW) < 1e-6, `x scale ${card[0]![0]}`);
   assert.ok(Math.abs(card[0]![1] - 4 * 72 / trimH) < 1e-6, `y scale ${card[0]![1]}`);
 });
+
+/* CARD TOOLS with bleed (fitTrimToCell). A card arrives as trim + bleed on
+   all four sides — the Art Print to TC output, 2.5 x 3.5 in a 2.75 x 3.75
+   page. The typed cell is the TRIM: the trim lands on the cell at 1:1 and
+   the bleed overhangs it into the gutter on EVERY side; the crop marks sit on
+   the cell. Before: doc bleed cropped one side's bleed (the booklet spine
+   rule) and fixed bleed squeezed the whole page INTO the cell with the marks
+   inset by the bleed — a 2.25 x 3.25 card ("the crop marks are forcing the
+   card size smaller"). */
+async function cardsWithBleed(n: number) {
+  const d = await PDFDocument.create();
+  for (let i = 0; i < n; i++) {
+    const p = d.addPage([198, 270]);                 // 2.75 x 3.75
+    p.drawRectangle({ x: 0, y: 0, width: 198, height: 270 });
+    p.setTrimBox(9, 9, 180, 252);                    // 2.5 x 3.5 inside 1/8"
+  }
+  return d.save();
+}
+async function pageOps(bytes: Uint8Array) {
+  const { PDFStream } = await import('pdf-lib');
+  const zlib = await import('node:zlib');
+  const doc = await PDFDocument.load(bytes);
+  const page = doc.getPage(0); const cs = page.node.normalizedEntries().Contents!; let t = '';
+  for (let i = 0; i < cs.size(); i++) {
+    const raw = (doc.context.lookup(cs.get(i), PDFStream) as any).getContents();
+    try { t += zlib.inflateSync(Buffer.from(raw)).toString('latin1'); } catch { t += Buffer.from(raw).toString('latin1'); }
+  }
+  // Each placement: the chained cm ops before the Do, composed to one matrix.
+  const places = [...t.matchAll(/q\n((?:[-\d.e]+ [-\d.e]+ [-\d.e]+ [-\d.e]+ [-\d.e]+ [-\d.e]+ cm\n)+)\/\S+ Do/g)].map((m) => {
+    let M = [1, 0, 0, 1, 0, 0];
+    for (const line of m[1]!.trim().split('\n')) {
+      const [a, b, c, d, e, f] = line.split(' ').map(Number) as number[];
+      const [A, B, C, D, E, F] = M;
+      M = [a! * A! + b! * C!, a! * B! + b! * D!, c! * A! + d! * C!, c! * B! + d! * D!, e! * A! + f! * C! + E!, e! * B! + f! * D! + F!];
+    }
+    return { sx: M[0]!, sy: M[3]!, x: M[4]!, y: M[5]!, clip: (() => {
+      const i = t.indexOf(m[0]!); const before = t.slice(Math.max(0, i - 120), i);
+      const r = [...before.matchAll(/([-\d.]+) ([-\d.]+) ([-\d.]+) ([-\d.]+) re\nW\nn\n$/g)].pop();
+      return r ? r.slice(1, 5).map(Number) : null;
+    })() };
+  });
+  const marks = [...t.matchAll(/([-\d.]+) ([-\d.]+) m\n([-\d.]+) ([-\d.]+) l/g)].map((m) => m.slice(1, 5).map(Number));
+  return { places, marks };
+}
+const cardNUp = {
+  sheetWIn: 8.5, sheetHIn: 11, cols: 2, rows: 1, cellWIn: 2.5, cellHIn: 3.5, marginIn: 0.25, gutterIn: 0.25,
+  repeatFirst: false, addMarks: true, markLenIn: 0.25, markOffIn: 0.125, fitTrimToCell: true, fit: 'stretch' as const,
+};
+const near = (a: number, b: number, msg?: string) => assert.ok(Math.abs(a - b) < 0.05, `${msg ?? ''} ${a} vs ${b}`);
+
+test('imposeNUp card tool, doc bleed: trim on the cell, bleed kept on all four sides, marks on the trim', async () => {
+  const out = await imposeNUp(await cardsWithBleed(2), { ...cardNUp, bleedFromDoc: true });
+  const { places, marks } = await pageOps(out);
+  assert.equal(places.length, 2);
+  // Block: 2 x 180 + 18 gutter = 378 wide, centred on 612 → cells at x = 117 and 315; y centred → 270.
+  const cellX = [117, 315], cellY = 270;
+  places.forEach((p, i) => {
+    near(p.sx, 1, 'never rescaled'); near(p.sy, 1);
+    near(p.x, cellX[i]! - 9, 'page sits 1/8" left of the cell'); near(p.y, cellY - 9, 'and 1/8" below it');
+    assert.ok(p.clip, 'clipped to its own bleed');
+    // Outer side keeps the full 9 pt bleed (margin is wider); the inner side is clipped to half the 18 pt gutter = 9.
+    near(p.clip![0]!, cellX[i]! - 9); near(p.clip![2]!, 180 + 18, 'full bleed both sides');
+    near(p.clip![1]!, cellY - 9); near(p.clip![3]!, 252 + 18);
+  });
+  // Crop marks on the cell corners, not inset by the bleed.
+  const xs = new Set(marks.flatMap((m) => [m[0], m[2]]).map((v) => Math.round(v! * 10) / 10));
+  assert.ok(xs.has(117) && xs.has(297) && xs.has(315) && xs.has(495), 'vertical marks on the trim edges');
+  const ys = new Set(marks.flatMap((m) => [m[1], m[3]]).map((v) => Math.round(v! * 10) / 10));
+  assert.ok(ys.has(270) && ys.has(522), 'horizontal marks on the trim edges');
+});
+
+test('imposeNUp card tool, fixed bleed: the cell is the trim, the page overhangs it, marks on the trim', async () => {
+  const out = await imposeNUp(await cardsWithBleed(2), { ...cardNUp, bleedIn: 0.125 });
+  const { places, marks } = await pageOps(out);
+  assert.equal(places.length, 2);
+  const cellX = [117, 315], cellY = 270;
+  places.forEach((p, i) => {
+    near(p.sx, 1, 'a trim + 1/8" page at a 1/8" fixed bleed is 1:1'); near(p.sy, 1);
+    near(p.x, cellX[i]! - 9); near(p.y, cellY - 9);
+  });
+  const xs = new Set(marks.flatMap((m) => [m[0], m[2]]).map((v) => Math.round(v! * 10) / 10));
+  assert.ok(xs.has(117) && xs.has(297) && xs.has(315) && xs.has(495), 'marks on the 2.5" cell, not 2.25"');
+  const ys = new Set(marks.flatMap((m) => [m[1], m[3]]).map((v) => Math.round(v! * 10) / 10));
+  assert.ok(ys.has(270) && ys.has(522), 'marks on the 3.5" cell, not 3.25"');
+});
+
+test('imposeNUp fixed bleed on a plain page: drawn into cell + bleed, never squeezed into the cell', async () => {
+  // A 2.75 x 3.75 page with no TrimBox at a 1/8" fixed bleed: it IS trim + bleed, so 1:1 over the cell.
+  const d = await PDFDocument.create();
+  const p = d.addPage([198, 270]); p.drawRectangle({ x: 0, y: 0, width: 198, height: 270 });
+  const out = await imposeNUp(await d.save(), { ...cardNUp, cols: 1, bleedIn: 0.125 });
+  const { places } = await pageOps(out);
+  near(places[0]!.sx, 1); near(places[0]!.sy, 1);
+  near(places[0]!.x, (612 - 180) / 2 - 9); near(places[0]!.y, (792 - 252) / 2 - 9);
+});

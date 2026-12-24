@@ -407,6 +407,16 @@ by explicit owner instruction — do not "fix" it to combine pages.
   portrait card (`autoRotate`). Output page = the bleed box, TrimBox = the
   card, BleedBox = the page, so the card tools take the trim as the cell.
   Every page of the file is a card; Batch runs it per file.
+  It sits under TRANSFORM (owner). **The card tools take a card WITH bleed as
+  trim + bleed on ALL FOUR sides** (`imposeNUp`, `fitTrimToCell`): doc bleed
+  places the page 1:1 with its TrimBox on the cell and the bleed overhanging
+  into the gutter on every side (clipped to half the gutter between cards);
+  fixed bleed draws the page into the cell GROWN by the bleed; in both the
+  crop marks sit ON the cell, which is the card as cut. The booklet's spine
+  crop (one side's bleed dropped) is for books only, and squeezing a
+  trim + bleed page INTO the cell with the marks inset by the bleed cut a
+  2.5 × 3.5 card to 2.25 × 3.25 ("the crop marks are forcing the card size
+  smaller") — never again.
 - **Divinity Calendar** (`divinity-calendar.ts`, step `divinitycalendar`) is
   a saddle-stitched WALL calendar: **10.25 × 8.5" landscape pages (owner: the
   long edge horizontal after folding), folded and stapled along the TOP edge**

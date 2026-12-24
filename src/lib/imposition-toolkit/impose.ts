@@ -770,32 +770,63 @@ export async function imposeNUp(bytes: Uint8Array, opts: NUpOptions): Promise<Ui
          instead ("it does not export the image at that size"). Books keep
          the 1:1 rule below. */
       let sx = 1, sy = 1;
-      if (opts.fitTrimToCell && opts.cellWIn && opts.cellHIn) {
+      const cardTool = !!(opts.fitTrimToCell && opts.cellWIn && opts.cellHIn);
+      if (cardTool) {
         const fx = cellW / bd.trimW, fy = cellH / bd.trimH;
         if (fit === 'stretch') { sx = fx; sy = fy; }
         else { sx = sy = fit === 'cover' ? Math.max(fx, fy) : Math.min(fx, fy); }
       }
-      // Within the cropped art the trim starts at 0 on the spine side and after
-      // the kept bleed on the other; line that trim up with the cell (centered
-      // in it when a proportional scale leaves it short on one side).
       const cx = (cellW - bd.trimW * sx) / 2, cy = (cellH - bd.trimH * sy) / 2;
-      const dx = x + cx - (spineLeft ? 0 : bd.l) * sx;
-      const dy = y + cy - bd.b * sy;
-      sheet.drawPage(src, { x: dx, y: dy, width: src.width * sx, height: src.height * sy });
-      placed = true;
+      if (cardTool) {
+        /* A CARD has bleed on all four sides and no spine: the whole page is
+           placed with its trim on the cell and its bleed running past the cell
+           on every side — clipped to HALF the gutter between two cards (each
+           card owns its half, so a cut that drifts shows the right card's own
+           bleed, never the neighbour's) and to the margin on the outer edges.
+           The booklet-style spine crop below took one side's bleed off every
+           card (Art Print to TC cards came in with 1/8" all round and lost it
+           on the left). */
+        const reach = {
+          l: cc === 0 ? leftGapPt : gxPt / 2, r: cc === cols - 1 ? leftGapPt : gxPt / 2,
+          t: rr === 0 ? topGapPt : gyPt / 2, b: rr === rows - 1 ? topGapPt : gyPt / 2,
+        };
+        const kl = Math.min(bd.l * sx, Math.max(0, reach.l)), kr = Math.min(bd.r * sx, Math.max(0, reach.r));
+        const kb = Math.min(bd.b * sy, Math.max(0, reach.b)), kt = Math.min(bd.t * sy, Math.max(0, reach.t));
+        sheet.pushOperators(pushGraphicsState(), rectangle(x + cx - kl, y + cy - kb, bd.trimW * sx + kl + kr, bd.trimH * sy + kb + kt), clip(), endPath());
+        sheet.drawPage(emb, { x: x + cx - bd.l * sx, y: y + cy - bd.b * sy, width: emb.width * sx, height: emb.height * sy });
+        sheet.pushOperators(popGraphicsState());
+        placed = true;
+      } else {
+        // Within the cropped art the trim starts at 0 on the spine side and after
+        // the kept bleed on the other; line that trim up with the cell (centered
+        // in it when a proportional scale leaves it short on one side).
+        const dx = x + cx - (spineLeft ? 0 : bd.l) * sx;
+        const dy = y + cy - bd.b * sy;
+        sheet.drawPage(src, { x: dx, y: dy, width: src.width * sx, height: src.height * sy });
+        placed = true;
+      }
     }
+    /* FIXED BLEED: the typed cell is the TRIM — the card as it is cut — and the
+       page is drawn into the cell grown by the bleed on every side, so the
+       bleed overhangs the cell into the gutter the grid reserved for it
+       (2 x bleed between cells, bleed in the margin) and the crop marks sit
+       ON the cell. The page used to be squeezed INTO the cell with the marks
+       inset by the bleed, which cut a 2.5 x 3.5 card down to 2.25 x 3.25 the
+       moment Fixed bleeds was picked ("the crop marks are forcing the card
+       size smaller"). With doc bleed `bl` is 0 and the branch above places. */
+    const ax = x - bl, ay = y - bl, aw = cellW + 2 * bl, ah = cellH + 2 * bl;
     if (placed) { /* nothing more to draw — marks still run below */ }
     else if (fit === 'stretch' || !sw || !sh) {
-      draw(x, y, cellW, cellH);
+      draw(ax, ay, aw, ah);
     } else {
-      const base = fit === 'contain' ? Math.min(cellW / sw, cellH / sh) : Math.max(cellW / sw, cellH / sh);
+      const base = fit === 'contain' ? Math.min(aw / sw, ah / sh) : Math.max(aw / sw, ah / sh);
       const s = base * (pf?.imageZoom ?? opts.imageZoom ?? 1);
       const dw = sw * s, dh = sh * s;
       const ox = pf?.imageOffsetX ?? opts.imageOffsetX ?? 0.5, oy = pf?.imageOffsetY ?? opts.imageOffsetY ?? 0.5; // 0..1 anchor
-      const dx = x + (cellW - dw) * ox, dy = y + (cellH - dh) * oy;
-      if (dw > cellW + 0.5 || dh > cellH + 0.5) {
-        // Clip to the cell so the cropped overflow can't bleed into neighbors.
-        sheet.pushOperators(pushGraphicsState(), rectangle(x, y, cellW, cellH), clip(), endPath());
+      const dx = ax + (aw - dw) * ox, dy = ay + (ah - dh) * oy;
+      if (dw > aw + 0.5 || dh > ah + 0.5) {
+        // Clip to the bleed box so the cropped overflow can't bleed into neighbors.
+        sheet.pushOperators(pushGraphicsState(), rectangle(ax, ay, aw, ah), clip(), endPath());
         draw(dx, dy, dw, dh);
         sheet.pushOperators(popGraphicsState());
       } else {
@@ -806,14 +837,14 @@ export async function imposeNUp(bytes: Uint8Array, opts: NUpOptions): Promise<Ui
       // Clamp each mark to the room available before the neighbor cell so crop
       // marks never run across the gutter into an adjacent card's artwork. An
       // interior edge shares its gutter with the neighbor (half each); an outer
-      // edge can use the full margin.
+      // edge can use the full margin. The marks are on the CELL (the trim).
       const reach = {
-        l: bl + (cc === 0 ? leftGapPt : gxPt / 2),
-        r: bl + (cc === cols - 1 ? leftGapPt : gxPt / 2),
-        t: bl + (rr === 0 ? topGapPt : gyPt / 2),
-        b: bl + (rr === rows - 1 ? topGapPt : gyPt / 2),
+        l: cc === 0 ? leftGapPt : gxPt / 2,
+        r: cc === cols - 1 ? leftGapPt : gxPt / 2,
+        t: rr === 0 ? topGapPt : gyPt / 2,
+        b: rr === rows - 1 ? topGapPt : gyPt / 2,
       };
-      drawCropMarks(sheet, rgb, x + bl, y + bl, cellW - 2 * bl, cellH - 2 * bl, off, len, { ...markStyle, reach });
+      drawCropMarks(sheet, rgb, x, y, cellW, cellH, off, len, { ...markStyle, reach });
     }
   };
 

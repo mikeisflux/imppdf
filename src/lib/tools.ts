@@ -143,7 +143,7 @@ export const TOOLS: Tool[] = [
   { slug: 'pdf-repair', name: 'PDF Repair', blurb: 'Rebuild and recover damaged PDFs.', category: 'advanced', engine: 'repair', inPlugin: true, cta: 'Repair a PDF' },
   { slug: 'divinity-stickers', name: 'Divinity Stickers', blurb: 'White under every sticker on the sheet, out as a flatbed TIFF.', category: 'make', engine: 'divinitystickers', inPlugin: true, cta: 'Print stickers' },
   { slug: 'divinity-pens', name: 'Divinity Pens', blurb: 'Text and a logo on every pen in the jig.', category: 'make', engine: 'divinitypens', inPlugin: true, cta: 'Print pens' },
-  { slug: 'art-print-to-tc', name: 'Art Print to TC', blurb: 'Cut the 11 × 17 art out of its 12 × 18 canvas and make it a 2.5 × 3.5 trading card with bleed.', category: 'make', engine: 'artprinttc', inPlugin: true, cta: 'Make the card' },
+  { slug: 'art-print-to-tc', name: 'Art Print to TC', blurb: 'Cut the 11 × 17 art out of its 12 × 18 canvas and make it a 2.5 × 3.5 trading card with bleed.', category: 'pages', engine: 'artprinttc', inPlugin: true, cta: 'Make the card' },
   { slug: 'divinity-calendar', name: 'Divinity Calendar', blurb: 'Top-fold wall calendar, 10.25 × 8.5: Fiery-ready cover and interior PDFs.', category: 'make', engine: 'divinitycalendar', inPlugin: true, cta: 'Make a calendar' },
   { slug: 'divinity-lighter-case', name: 'Divinity Lighter Case', blurb: 'Art and text on the face of every lighter case in the jig.', category: 'make', engine: 'divinitylighters', inPlugin: true, cta: 'Print cases' },
   { slug: 'flatten-for-print', name: 'Flatten for Print', blurb: 'One flat image per page: no masks, groups or layers.', category: 'advanced', engine: 'flatten', inPlugin: true, cta: 'Flatten a PDF' },
