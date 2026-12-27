@@ -10,7 +10,9 @@
     "start": "next start",
     "lint": "next lint",
     "db:init": "node scripts/init-db.mjs",
-    "seed:superuser": "node scripts/seed-superuser.mjs"
+    "seed:superuser": "node scripts/seed-superuser.mjs",
+    "prebuild": "node scripts/copy-pdf-worker.mjs",
+    "predev": "node scripts/copy-pdf-worker.mjs"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

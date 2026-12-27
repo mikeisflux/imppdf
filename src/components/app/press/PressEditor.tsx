@@ -4,10 +4,15 @@ import Link from 'next/link';
 import {
   getPdfInfo, computeNUpGrid, imposeNUp, imposeBooklet, imposeNUpBook,
   shufflePages, rotatePdf, flipPdf, mergePdfs, splitPdf, downloadPdf, downloadFile,
+  resizePdf, cropPdf, overlayPdf, distortPdf, generateBleed, nudgePdf, addHeaderFooter,
+  addColorBar, imposeCalendar, insertPages, addJobSlug, addFoldMarks, addRegistrationMarks,
+  addCollatingMarks, addPageNumbers, addDimensions, addOmrMarks, addGatheringMarks, addLayMarks,
+  addCutContour, addWhiteVarnish, addBraille, addQrStamp, addTextWatermark, addBackdrop,
+  applyColorEffects, applyColorManagement, optimizePdf, repairPdf, mixPdfs,
 } from '@/lib/imposition-toolkit/impose';
-import type { NUpOptions, BookletOptions, NUpBookOptions, PdfPageInfo } from '@/lib/imposition-toolkit/impose';
+import type { NUpOptions, BookletOptions, NUpBookOptions, PdfPageInfo, ResizeOptions } from '@/lib/imposition-toolkit/impose';
 import { rasterizePdfThumbs } from '@/lib/imposition-toolkit/page-thumbs';
-import { Icons, OP_GROUPS, findOp, type OpDef } from './operations';
+import { Icons, OP_GROUPS, findOp, SINGLE_ENGINES, type OpDef } from './operations';
 import './press.css';
 
 // ── Units & paper presets ────────────────────────────────────────────────────
@@ -37,9 +42,15 @@ type Status = 'idle' | 'processing' | 'done' | 'error';
 interface PCell { n: number; blank: boolean; rot?: boolean; }
 interface Sheet { wIn: number; hIn: number; cols: number; rows: number; cells: PCell[]; }
 
-function buildSheets(engine: string, nup: NUpOptions, booklet: BookletOptions, nupbook: NUpBookOptions, stepRep: boolean, pageCount: number): Sheet[] {
+function buildSheets(engine: string, nup: NUpOptions, booklet: BookletOptions, nupbook: NUpBookOptions, stepRep: boolean, pageCount: number, srcWIn = 8.5, srcHIn = 11): Sheet[] {
   const N = Math.max(1, pageCount);
-  if (engine === 'booklet') {
+  const NUP_ENGINES = ['cards', 'grid', 'cutstack', 'stickers', 'gangsheet'];
+  const BOOKLET_ENGINES = ['booklet', 'zine'];
+  // No tool chosen, or a page-transform tool — preview each source page 1-up.
+  if (!engine || (SINGLE_ENGINES as string[]).includes(engine)) {
+    return Array.from({ length: N }, (_, i) => ({ wIn: srcWIn, hIn: srcHIn, cols: 1, rows: 1, cells: [{ n: i + 1, blank: false }] }));
+  }
+  if (BOOKLET_ENGINES.includes(engine)) {
     const sig = booklet.signatureSheets && booklet.signatureSheets > 0 ? booklet.signatureSheets * 4 : Math.ceil(N / 4) * 4;
     const sides = sig / 2;
     const sheets: Sheet[] = [];
@@ -79,7 +90,7 @@ function buildSheets(engine: string, nup: NUpOptions, booklet: BookletOptions, n
   const g = computeNUpGrid(nup);
   const perSheet = g.cols * g.rows;
   const sheets: Sheet[] = [];
-  if (engine === 'cards' || (engine === 'grid' && stepRep)) {
+  if (engine === 'cards' || engine === 'stickers' || (engine === 'grid' && stepRep)) {
     for (let p = 1; p <= N; p++) {
       sheets.push({ wIn: nup.sheetWIn, hIn: nup.sheetHIn, cols: g.cols, rows: g.rows, cells: Array.from({ length: perSheet }, () => ({ n: p, blank: false })) });
     }
@@ -223,6 +234,22 @@ export function PressEditor({ initialOp, usage, onUpgrade, onSignIn }: {
   const [flipDir, setFlipDir] = useState<'h' | 'v'>('h');
   const [splitRanges, setSplitRanges] = useState('1-1');
   const [mergeFiles, setMergeFiles] = useState<LoadedFile[]>([]);
+  const [pageRange, setPageRange] = useState('all');
+  const [resize, setResize] = useState<ResizeOptions>({ mode: 'fit', scalePct: 100, targetWIn: 8.27, targetHIn: 11.69 });
+  const [cropOpts, setCropOpts] = useState({ top: 0, right: 0, bottom: 0, left: 0 });
+  const [bleedIn, setBleedIn] = useState(0.125);
+  const [nudgeOpts, setNudgeOpts] = useState({ dxIn: 0, dyIn: 0, rotateDeg: 0 });
+  const [hf, setHf] = useState({ header: '', footer: 'Page [page] of [pages]', fontSizePt: 9, marginPt: 18, align: 'center' as 'left' | 'center' | 'right' });
+  const [colorbarEdge, setColorbarEdge] = useState<'bottom' | 'top' | 'left' | 'right'>('bottom');
+  const [insertOpts, setInsertOpts] = useState({ mode: 'at' as 'at' | 'everyN', position: 1, everyN: 2, count: 1 });
+  const [slugText, setSlugText] = useState('');
+  const [foldScheme, setFoldScheme] = useState('half');
+  const [pnPos, setPnPos] = useState<'bottom-center' | 'bottom-right' | 'top-center'>('bottom-center');
+  const [distortPct, setDistortPct] = useState(97.5);
+  const [watermarkText, setWatermarkText] = useState('DRAFT');
+  const [qrText, setQrText] = useState('https://example.com');
+  const [extraFile, setExtraFile] = useState<LoadedFile | null>(null); // overlay/backdrop/mix stamp
+  const [colorFx, setColorFx] = useState<'grayscale' | 'invert' | 'warmTone'>('grayscale');
 
   const op = findOp(activeOp);
 
@@ -249,7 +276,7 @@ export function PressEditor({ initialOp, usage, onUpgrade, onSignIn }: {
   const onPick = (files: FileList | null) => { const f = files?.[0]; if (f) void loadFile(f); };
 
   const pageCount = file?.info.count ?? 0;
-  const sheets = useMemo(() => (file && op ? buildSheets(op.engine, { ...nup, addMarks: drawMarks }, { ...booklet, addMarks: drawMarks }, { ...nupbook, addMarks: drawMarks }, stepRep, pageCount) : []), [file, op, nup, booklet, nupbook, stepRep, drawMarks, pageCount]);
+  const sheets = useMemo(() => (file ? buildSheets(op?.engine ?? '', { ...nup, addMarks: drawMarks }, { ...booklet, addMarks: drawMarks }, { ...nupbook, addMarks: drawMarks }, stepRep, pageCount, file.info.widthIn, file.info.heightIn) : []), [file, op, nup, booklet, nupbook, stepRep, drawMarks, pageCount]);
 
   async function runEngine(): Promise<{ bytes: Uint8Array; name: string } | { multi: Uint8Array[]; base: string } | null> {
     if (!file || !op) return null;
@@ -265,6 +292,46 @@ export function PressEditor({ initialOp, usage, onUpgrade, onSignIn }: {
       case 'flip': return { bytes: await flipPdf(b, flipDir), name: `${base}-flipped.pdf` };
       case 'merge': return { bytes: await mergePdfs([b, ...mergeFiles.map((m) => m.bytes)]), name: `${base}-merged.pdf` };
       case 'split': return { multi: await splitPdf(b, splitRanges), base };
+      case 'stickers': return { bytes: await imposeNUp(b, { ...nup, addMarks: drawMarks, repeatFirst: true }), name: `${base}-stickers.pdf` };
+      case 'gangsheet': return { bytes: await imposeNUp(b, { ...nup, addMarks: drawMarks }), name: `${base}-gangsheet.pdf` };
+      case 'zine': return { bytes: await imposeBooklet(b, { ...booklet, addMarks: drawMarks }), name: `${base}-zine.pdf` };
+      case 'resize': return { bytes: await resizePdf(b, resize, pageRange), name: `${base}-resized.pdf` };
+      case 'crop': return { bytes: await cropPdf(b, cropOpts, pageRange), name: `${base}-cropped.pdf` };
+      case 'overlay': return extraFile ? { bytes: await overlayPdf(b, extraFile.bytes, { opacity: 1, scalePct: 100, pages: pageRange, rotationDeg: 0, tile: false } as never), name: `${base}-overlay.pdf` } : null;
+      case 'distort': return { bytes: await distortPdf(b, { factorPct: distortPct, direction: 'circ', pages: pageRange }), name: `${base}-distorted.pdf` };
+      case 'bleed': return { bytes: await generateBleed(b, { bleedIn, mode: 'scale', pages: pageRange }), name: `${base}-bleed.pdf` };
+      case 'nudge': return { bytes: await nudgePdf(b, { ...nudgeOpts, pages: pageRange }), name: `${base}-nudged.pdf` };
+      case 'headerfooter': return { bytes: await addHeaderFooter(b, { ...hf, fileName: file.name }), name: `${base}-headerfooter.pdf` };
+      case 'colorbar': return { bytes: await addColorBar(b, { edge: colorbarEdge, heightIn: 0.25, spot: true, pages: pageRange }), name: `${base}-colorbar.pdf` };
+      case 'calendar': return { bytes: await imposeCalendar(b, { halfSheet: false, rotateBack: true, addMarks: drawMarks, markLenIn: 0.25, markOffIn: 0.125 }), name: `${base}-calendar.pdf` };
+      case 'insert': return { bytes: await insertPages(b, insertOpts), name: `${base}-inserted.pdf` };
+      case 'slug': return { bytes: await addJobSlug(b, { text: slugText || base, position: 'bottom', fontSizePt: 8, fileName: file.name }), name: `${base}-slug.pdf` };
+      case 'foldmarks': return { bytes: await addFoldMarks(b, { scheme: foldScheme as never, orientation: 'vertical', edge: 'both', style: 'dashed' }), name: `${base}-foldmarks.pdf` };
+      case 'regmarks': return { bytes: await addRegistrationMarks(b, { marginIn: 0.25, sizeIn: 0.25, style: 'target' }), name: `${base}-regmarks.pdf` };
+      case 'collating': return { bytes: await addCollatingMarks(b, { edge: 'left' }), name: `${base}-collating.pdf` };
+      case 'cuttermarks': return { bytes: await addRegistrationMarks(b, { marginIn: 0.25, sizeIn: 0.25, style: 'target' }), name: `${base}-cuttermarks.pdf` };
+      case 'omr': return { bytes: await addOmrMarks(b, { edge: 'left' } as never), name: `${base}-omr.pdf` };
+      case 'gathering': return { bytes: await addGatheringMarks(b, { pagesPerSig: 16 } as never), name: `${base}-gathering.pdf` };
+      case 'laymarks': return { bytes: await addLayMarks(b, {} as never), name: `${base}-laymarks.pdf` };
+      case 'dielines': return { bytes: await addCutContour(b, { insetIn: 0.125 } as never), name: `${base}-dielines.pdf` };
+      case 'whitevarnish': return { bytes: await addWhiteVarnish(b, { mode: 'flood' } as never), name: `${base}-whitevarnish.pdf` };
+      case 'braille': return { bytes: await addBraille(b, { text: slugText || 'PDF', x: 36, y: 36 } as never), name: `${base}-braille.pdf` };
+      case 'barcodeqr': return { bytes: await addQrStamp(b, { data: qrText, sizeIn: 0.75, position: 'bottom-right', pages: pageRange } as never), name: `${base}-qr.pdf` };
+      case 'pagenumbers': return { bytes: await addPageNumbers(b, { position: pnPos, startAt: 1, prefix: '', suffix: '', fontSizePt: 10, marginPt: 18 }), name: `${base}-numbered.pdf` };
+      case 'dimensions': return { bytes: await addDimensions(b), name: `${base}-dimensions.pdf` };
+      case 'mix': return extraFile ? { bytes: await mixPdfs(b, extraFile.bytes), name: `${base}-mixed.pdf` } : null;
+      case 'watermark': return { bytes: await addTextWatermark(b, { text: watermarkText, fontSizePt: 48, opacity: 0.2, angleDeg: 45, pages: pageRange } as never), name: `${base}-watermark.pdf` };
+      case 'backdrop': return extraFile ? { bytes: await addBackdrop(b, { opacity: 1, scalePct: 100 } as never), name: `${base}-backdrop.pdf` } : null;
+      case 'coloreffects': return { bytes: await applyColorEffects(b, { [colorFx]: true, pages: pageRange, dpi: 150 } as never), name: `${base}-coloreffects.pdf` };
+      case 'colormanage': return { bytes: await applyColorManagement(b, { convert: true, pages: pageRange, dpi: 150 } as never), name: `${base}-cmyk.pdf` };
+      case 'pdftools': return { bytes: await optimizePdf(b, { objectStreams: true, removeUnused: true } as never), name: `${base}-optimized.pdf` };
+      case 'pdfrepair': return { bytes: await repairPdf(b), name: `${base}-repaired.pdf` };
+      case 'editpdf': return { bytes: b, name: `${base}.pdf` }; // edit UI not yet wired — passthrough
+      case 'customimpose': return { bytes: await imposeNUp(b, { ...nup, addMarks: drawMarks }), name: `${base}-imposed.pdf` };
+      case 'preflight':
+      case 'layers':
+      case 'variabledata':
+        return null; // inspector/CSV tools — no direct download in this build
     }
     void imposeNUp; void nup;
     return null;
@@ -367,13 +434,11 @@ export function PressEditor({ initialOp, usage, onUpgrade, onSignIn }: {
               <button className="pe-drop-btn" onClick={() => inputRef.current?.click()}>Choose PDF</button>
               <input ref={inputRef} type="file" accept="application/pdf,.pdf" hidden onChange={(e) => onPick(e.target.files)} />
             </div>
-          ) : !op ? (
-            <div className="pe-drop"><div style={{ fontSize: 15, color: 'var(--pe-muted)' }}>Choose an operation from the left to begin.</div></div>
           ) : (
             <SheetCanvas sheets={sheets} thumbs={thumbs} zoom={zoom} />
           )}
 
-          {file && op && (
+          {file && (
             <div className="pe-pill">
               <Ic name="file" size={14} /> <b>PAGE 1</b>
               <span className="pe-pill-badge">{sheetName.toUpperCase()}</span>
@@ -524,13 +589,216 @@ export function PressEditor({ initialOp, usage, onUpgrade, onSignIn }: {
             <div className="pe-note">Each range downloads as a separate PDF.</div>
           </Section>
         );
+      case 'stickers':
+      case 'gangsheet':
+      case 'customimpose':
+        return (
+          <>
+            <PaperSizeSection wIn={nup.sheetWIn} hIn={nup.sheetHIn} unit={unit} onUnit={setUnit} onSize={(w, h) => setNup((s) => ({ ...s, sheetWIn: w, sheetHIn: h }))} />
+            <Section label="// LAYOUT" help="Rows and columns.">
+              <div className="pe-grid2">
+                <div className="pe-row" style={{ margin: 0 }}><span className="pe-label" style={{ width: 56 }}>Columns</span><input className="pe-input pe-num" type="number" min={1} value={nup.cols} onChange={(e) => setNup((s) => ({ ...s, cols: Math.max(1, +e.target.value) }))} /></div>
+                <div className="pe-row" style={{ margin: 0 }}><span className="pe-label" style={{ width: 40 }}>Rows</span><input className="pe-input pe-num" type="number" min={1} value={nup.rows} onChange={(e) => setNup((s) => ({ ...s, rows: Math.max(1, +e.target.value) }))} /></div>
+              </div>
+            </Section>
+            <WhiteSpaceSection marginIn={nup.marginIn} gutterIn={nup.gutterIn} unit={unit} onUnit={setUnit} onMargin={(v) => setNup((s) => ({ ...s, marginIn: v }))} onGutter={(v) => setNup((s) => ({ ...s, gutterIn: v }))} />
+            <PrintersMarks />
+          </>
+        );
+      case 'zine':
+        return (
+          <>
+            <Section label="// BOOK BINDING" help="8-page zine from a single folded sheet.">
+              <div className="pe-cards2">
+                <SelCard on={!booklet.rtl} cap="LEFT TO RIGHT" onClick={() => setBooklet((s) => ({ ...s, rtl: false }))}><Flow arrows="ltr" /></SelCard>
+                <SelCard on={booklet.rtl} off={!booklet.rtl} cap="RIGHT TO LEFT" onClick={() => setBooklet((s) => ({ ...s, rtl: true }))}><Flow arrows="rtl" /></SelCard>
+              </div>
+            </Section>
+            <PrintersMarks />
+          </>
+        );
+      case 'resize':
+        return (
+          <>
+            <PagesSection />
+            <Section label="// RESIZE MODE" help="Percentage scaling or fit to a target paper size.">
+              <Radio label="Percentage" on={resize.mode === 'scale'} onSelect={() => setResize((s) => ({ ...s, mode: 'scale' }))} />
+              <Radio label="Paper Size" on={resize.mode !== 'scale'} onSelect={() => setResize((s) => ({ ...s, mode: 'fit' }))} />
+              {resize.mode === 'scale' ? (
+                <div className="pe-row" style={{ marginTop: 8 }}><span className="pe-label" style={{ width: 90 }}>Percent</span><input className="pe-input pe-num" type="number" value={resize.scalePct} onChange={(e) => setResize((s) => ({ ...s, scalePct: +e.target.value }))} /></div>
+              ) : (
+                <>
+                  <div className="pe-row" style={{ marginTop: 8 }}>
+                    <select className="pe-select" onChange={(e) => { const p = PAPERS[e.target.value]; if (p) setResize((s) => ({ ...s, targetWIn: Math.min(...p), targetHIn: Math.max(...p) })); }}>
+                      {Object.keys(PAPERS).map((k) => <option key={k}>{k}</option>)}
+                    </select>
+                  </div>
+                  <div className="pe-field-col" style={{ marginTop: 8 }}><span className="pe-label-sm">Width</span><div className="pe-row"><NumIn valueIn={resize.targetWIn} unit={unit} onIn={(v) => setResize((s) => ({ ...s, targetWIn: v }))} /><UnitSelect unit={unit} onChange={setUnit} /></div></div>
+                  <div className="pe-field-col" style={{ marginTop: 8 }}><span className="pe-label-sm">Height</span><NumIn valueIn={resize.targetHIn} unit={unit} onIn={(v) => setResize((s) => ({ ...s, targetHIn: v }))} /></div>
+                  <Check label="Stretch to fit" checked={resize.mode === 'stretch'} onChange={(v) => setResize((s) => ({ ...s, mode: v ? 'stretch' : 'fit' }))} />
+                </>
+              )}
+            </Section>
+          </>
+        );
+      case 'crop':
+        return (
+          <>
+            <PagesSection />
+            <Section label="// CROP (per side)" help="Amount to trim off each edge.">
+              {(['top', 'right', 'bottom', 'left'] as const).map((side) => (
+                <div key={side} className="pe-row"><span className="pe-label" style={{ width: 70, textTransform: 'capitalize' }}>{side}</span><NumIn valueIn={cropOpts[side]} unit={unit} onIn={(v) => setCropOpts((s) => ({ ...s, [side]: v }))} />{side === 'top' && <UnitSelect unit={unit} onChange={setUnit} />}</div>
+              ))}
+            </Section>
+          </>
+        );
+      case 'overlay':
+      case 'backdrop':
+      case 'mix':
+        return (
+          <Section label="// SECOND FILE" help="A second PDF this tool combines with the current one.">
+            <div className="pe-note" style={{ marginBottom: 10 }}>{extraFile ? extraFile.name : 'No file selected'}</div>
+            <button className="pe-chipbtn" onClick={() => pickPdfs((loaded) => setExtraFile(loaded[0] ?? null))}><Ic name="addstep" size={14} /> Choose PDF</button>
+          </Section>
+        );
+      case 'distort':
+        return (
+          <>
+            <PagesSection />
+            <Section label="// DISTORTION" help="Pre-stretch factor to compensate for press distortion.">
+              <div className="pe-row"><span className="pe-label" style={{ width: 70 }}>Factor %</span><input className="pe-input pe-num" type="number" step={0.5} value={distortPct} onChange={(e) => setDistortPct(+e.target.value)} /></div>
+            </Section>
+          </>
+        );
+      case 'bleed':
+        return (
+          <>
+            <PagesSection />
+            <Section label="// BLEED" help="Extend artwork past the trim edge."><div className="pe-row"><span className="pe-label" style={{ width: 70 }}>Bleed</span><NumIn valueIn={bleedIn} unit={unit} onIn={setBleedIn} /><UnitSelect unit={unit} onChange={setUnit} /></div></Section>
+          </>
+        );
+      case 'nudge':
+        return (
+          <>
+            <PagesSection />
+            <Section label="// NUDGE" help="Shift and micro-rotate page content.">
+              <div className="pe-row"><span className="pe-label" style={{ width: 70 }}>X</span><NumIn valueIn={nudgeOpts.dxIn} unit={unit} onIn={(v) => setNudgeOpts((s) => ({ ...s, dxIn: v }))} /><UnitSelect unit={unit} onChange={setUnit} /></div>
+              <div className="pe-row"><span className="pe-label" style={{ width: 70 }}>Y</span><NumIn valueIn={nudgeOpts.dyIn} unit={unit} onIn={(v) => setNudgeOpts((s) => ({ ...s, dyIn: v }))} /></div>
+              <div className="pe-row"><span className="pe-label" style={{ width: 70 }}>Rotate°</span><input className="pe-input pe-num" type="number" value={nudgeOpts.rotateDeg} onChange={(e) => setNudgeOpts((s) => ({ ...s, rotateDeg: +e.target.value }))} /></div>
+            </Section>
+          </>
+        );
+      case 'headerfooter':
+        return (
+          <Section label="// HEADER / FOOTER" help="Tokens: [page], [pages], [file-name].">
+            <span className="pe-label-sm">Header</span>
+            <input className="pe-input" style={{ margin: '5px 0 10px' }} value={hf.header} onChange={(e) => setHf((s) => ({ ...s, header: e.target.value }))} />
+            <span className="pe-label-sm">Footer</span>
+            <input className="pe-input" style={{ margin: '5px 0 10px' }} value={hf.footer} onChange={(e) => setHf((s) => ({ ...s, footer: e.target.value }))} />
+            <div className="pe-row"><span className="pe-label" style={{ width: 60 }}>Align</span>
+              <select className="pe-select" value={hf.align} onChange={(e) => setHf((s) => ({ ...s, align: e.target.value as 'left' | 'center' | 'right' }))}><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select>
+            </div>
+          </Section>
+        );
+      case 'colorbar':
+      case 'cuttermarks':
+        return (
+          <Section label="// LOCATION" help="Where the colour bar / marks sit on the sheet.">
+            <div className="pe-row"><span className="pe-label" style={{ width: 60 }}>Edge</span>
+              <select className="pe-select" value={colorbarEdge} onChange={(e) => setColorbarEdge(e.target.value as typeof colorbarEdge)}><option value="bottom">Bottom</option><option value="top">Top</option><option value="left">Left</option><option value="right">Right</option></select>
+            </div>
+          </Section>
+        );
+      case 'insert':
+        return (
+          <Section label="// INSERT BLANKS" help="Insert blank pages at a position or every N pages.">
+            <div className="pe-row"><span className="pe-label" style={{ width: 60 }}>Mode</span>
+              <select className="pe-select" value={insertOpts.mode} onChange={(e) => setInsertOpts((s) => ({ ...s, mode: e.target.value as 'at' | 'everyN' }))}><option value="at">At position</option><option value="everyN">Every N pages</option></select>
+            </div>
+            {insertOpts.mode === 'at'
+              ? <div className="pe-row"><span className="pe-label" style={{ width: 60 }}>After page</span><input className="pe-input pe-num" type="number" value={insertOpts.position} onChange={(e) => setInsertOpts((s) => ({ ...s, position: +e.target.value }))} /></div>
+              : <div className="pe-row"><span className="pe-label" style={{ width: 60 }}>Every</span><input className="pe-input pe-num" type="number" value={insertOpts.everyN} onChange={(e) => setInsertOpts((s) => ({ ...s, everyN: +e.target.value }))} /></div>}
+            <div className="pe-row"><span className="pe-label" style={{ width: 60 }}>Count</span><input className="pe-input pe-num" type="number" value={insertOpts.count} onChange={(e) => setInsertOpts((s) => ({ ...s, count: +e.target.value }))} /></div>
+          </Section>
+        );
+      case 'slug':
+      case 'braille':
+        return (
+          <Section label="// TEXT" help="Text to stamp.">
+            <input className="pe-input" value={slugText} onChange={(e) => setSlugText(e.target.value)} placeholder="Job name / date / operator" />
+          </Section>
+        );
+      case 'barcodeqr':
+        return (
+          <Section label="// QR / BARCODE" help="Data encoded into the code.">
+            <input className="pe-input" value={qrText} onChange={(e) => setQrText(e.target.value)} placeholder="https://… or text" />
+          </Section>
+        );
+      case 'watermark':
+        return (
+          <Section label="// WATERMARK" help="Diagonal text watermark on every page.">
+            <input className="pe-input" value={watermarkText} onChange={(e) => setWatermarkText(e.target.value)} placeholder="DRAFT" />
+          </Section>
+        );
+      case 'coloreffects':
+        return (
+          <Section label="// EFFECT" help="Creative colour effect (rasterises the page).">
+            <div className="pe-cards2" style={{ gridTemplateColumns: 'repeat(3,1fr)' }}>
+              {(['grayscale', 'invert', 'warmTone'] as const).map((fx) => <SelCard key={fx} on={colorFx === fx} off={colorFx !== fx} cap={fx} onClick={() => setColorFx(fx)}><Ic name="coloreffects" size={22} /></SelCard>)}
+            </div>
+          </Section>
+        );
+      case 'foldmarks':
+        return (
+          <Section label="// FOLD SCHEME" help="Type of fold to mark.">
+            <select className="pe-select" value={foldScheme} onChange={(e) => setFoldScheme(e.target.value)}>
+              {['half', 'letter', 'zfold', 'gate', 'doubleparallel', 'roll', 'accordion'].map((s) => <option key={s} value={s}>{s}</option>)}
+            </select>
+          </Section>
+        );
+      case 'pagenumbers':
+        return (
+          <Section label="// PAGE NUMBERS" help="Position of the number.">
+            <select className="pe-select" value={pnPos} onChange={(e) => setPnPos(e.target.value as typeof pnPos)}>
+              <option value="bottom-center">Bottom center</option><option value="bottom-right">Bottom right</option><option value="top-center">Top center</option>
+            </select>
+          </Section>
+        );
       case 'merge':
         return (
           <Section label="// FILES" help="Add PDFs to append after the current one.">
             <div className="pe-note" style={{ marginBottom: 10 }}>Base: {file?.name ?? '—'}</div>
             {mergeFiles.map((m, i) => <div key={i} className="pe-label-sm" style={{ marginBottom: 6 }}>+ {m.name}</div>)}
-            <button className="pe-chipbtn" onClick={() => { const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'application/pdf'; inp.multiple = true; inp.onchange = async () => { const list = Array.from(inp.files ?? []); const loaded = await Promise.all(list.map(async (f) => ({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()), info: await getPdfInfo(new Uint8Array(await f.arrayBuffer())) }))); setMergeFiles((s) => [...s, ...loaded]); }; inp.click(); }}><Ic name="addstep" size={14} /> Add PDFs</button>
+            <button className="pe-chipbtn" onClick={() => pickPdfs((loaded) => setMergeFiles((s) => [...s, ...loaded]))}><Ic name="addstep" size={14} /> Add PDFs</button>
           </Section>
+        );
+      case 'preflight':
+      case 'layers':
+      case 'variabledata':
+        return (
+          <Section label="// INSPECTOR" help="Opens an inspector; export is not produced directly.">
+            <div className="pe-note">This tool inspects the document. Full inspector UI is coming in a later build.</div>
+          </Section>
+        );
+      case 'regmarks':
+      case 'collating':
+      case 'calendar':
+      case 'dimensions':
+      case 'omr':
+      case 'gathering':
+      case 'laymarks':
+      case 'dielines':
+      case 'whitevarnish':
+      case 'pdftools':
+      case 'pdfrepair':
+      case 'editpdf':
+        return (
+          <>
+            {!['pdftools', 'pdfrepair', 'editpdf', 'calendar'].includes(o.engine) && <PagesSection />}
+            <Section label="// OPTIONS" help="Runs with recommended defaults.">
+              <div className="pe-note">This tool applies with standard settings. Press <strong>Download</strong> to run it.</div>
+            </Section>
+          </>
         );
       default:
         return null;
@@ -542,6 +810,24 @@ export function PressEditor({ initialOp, usage, onUpgrade, onSignIn }: {
         <Check label="Draw crop marks" checked={drawMarks} onChange={setDrawMarks} />
       </Section>
     );
+  }
+  function PagesSection() {
+    return (
+      <Section label="// PAGES" help="Which pages to process. e.g. all, 1-5, odd, last-1.">
+        <span className="pe-label-sm">Page Range</span>
+        <input className="pe-input" style={{ marginTop: 5 }} value={pageRange} onChange={(e) => setPageRange(e.target.value)} />
+      </Section>
+    );
+  }
+  async function pickPdfs(cb: (files: LoadedFile[]) => void) {
+    const inp = document.createElement('input');
+    inp.type = 'file'; inp.accept = 'application/pdf'; inp.multiple = true;
+    inp.onchange = async () => {
+      const list = Array.from(inp.files ?? []);
+      const loaded = await Promise.all(list.map(async (f) => { const bytes = new Uint8Array(await f.arrayBuffer()); return { name: f.name, bytes, info: await getPdfInfo(bytes) }; }));
+      cb(loaded);
+    };
+    inp.click();
   }
   function BleedsSection() {
     return (

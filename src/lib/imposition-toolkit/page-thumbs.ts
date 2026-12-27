@@ -16,9 +16,10 @@ export async function rasterizePdfThumbs(bytes: Uint8Array, maxPx = 340): Promis
   try {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const pdfjs: any = await import('pdfjs-dist');
-    try {
-      pdfjs.GlobalWorkerOptions.workerSrc = (await import('pdfjs-dist/build/pdf.worker.min.mjs?url')).default;
-    } catch { /* bundler resolves the worker */ }
+    // The worker is copied to /public (see scripts/copy-pdf-worker.mjs) so it
+    // resolves deterministically in Next — the Vite-style `?url` import the
+    // engine uses doesn't reliably resolve under the Next/webpack build.
+    pdfjs.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.mjs';
     const doc = await pdfjs.getDocument({ data: bytes.slice() }).promise;
     const out: string[] = [];
     for (let i = 1; i <= doc.numPages; i++) {
