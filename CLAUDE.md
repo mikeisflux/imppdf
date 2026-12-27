@@ -62,7 +62,11 @@ Breaking any of them produces files the RIP rejects or prints wrong.
    head was lost to it. The boxes are folded up, ready to ship, and printed
    one face at a time in the 3D-printed jig (`docs/jigs/divinity-box-jig`,
    parametric `make_jig.py` + STLs: interlocking tiles with bowtie keys, two
-   jigs lock together for two boxes a pass). The printed panels are RENAMED:
+   jigs lock together for two boxes a pass). **The box goes in ERECTED**
+   (owner, 2026-12-27), 300 × 210 × 45 outside: face jig for A and B (box on
+   a big face, print surface 51 mm up), spine tray for C (box standing on
+   its sticker side, 210 tall — print surface 216 mm up; check the head
+   clearance before relying on it). The printed panels are RENAMED:
    **A = the old B (306 × 210), B = the old D (306 × 208), C = C (306 × 45)**;
    the old 45 mm A side is NOT printed (crystal sticker), E is the glue tab.
    `layout: 'folded'` is the default (`DIVINITY_BOX_FOLDED_PANELS`; a saved
