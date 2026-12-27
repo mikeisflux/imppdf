@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Divinity Box print jig — parametric generator.
 
-A UV-flatbed fixture that holds a FOLDED Divinity Box (300 x 210 x 45 mm) so one
-face is printed at a time:
-
-  face jig   pocket 300 x 210, the box lying on a big face -> panels A and B
-  spine tray pocket 300 x 45,  the box standing on its side -> panel C
+A UV-flatbed fixture that holds a FOLDED Divinity Box (300 x 210 x 45 mm) lying
+on a big face, so faces A and B are printed one at a time (pocket 300 x 210).
+The 45 mm sides are not printed — they take stickers — so there is no fixture
+for them. (`--with-spine-tray` still generates a tray that stands the box on
+its side, should that ever change.)
 
 Every part is a TILE that interlocks with every other through bowtie (double
 dovetail) KEYS dropped into slots cut from the UNDERSIDE, so:
@@ -40,6 +40,7 @@ def params(argv=None):
     ap.add_argument('--key', nargs=4, type=float, default=[20, 12, 8, 4], metavar=('LEN', 'END', 'NECK', 'THK'),
                     help='bowtie key: total length, end width, neck width, thickness (default 20 12 8 4)')
     ap.add_argument('--key-fit', type=float, default=0.15, help='slot oversize per side around the key (default 0.15)')
+    ap.add_argument('--with-spine-tray', action='store_true', help='also generate the tray that stands the box on its side (the sides are not printed; off by default)')
     ap.add_argument('--out', default='stl', help='output folder for the STL files')
     return ap.parse_args(argv)
 
@@ -167,26 +168,29 @@ def main(argv=None):
         'print surface height above bed': p.floor + Hb,
     }
 
-    # Spine tray: the box standing on its narrow side (C up). 2 x 1 tiles.
-    sl, sw = L + 2 * c, Hb + 2 * c
-    spine, sx, sy, sjx, sjy = jig_body(p, sl, sw, p.spine_wall_height, 2, 1, window=False)
-    stiles = cut_tiles(spine, sx, sy, sjx, sjy)
-    write_stl(stiles[(0, 0)], os.path.join(p.out, 'spine-tile-a.stl'))
-    write_stl(stiles[(1, 0)].translate([-sx / 2, 0, 0]), os.path.join(p.out, 'spine-tile-b.stl'))
-    report['parts']['spine tray'] = {
-        'outer': [sx, sy, p.floor + p.spine_wall_height], 'pocket': [sl, sw, p.spine_wall_height],
-        'pocket origin from tray corner': [p.wall, p.wall], 'tiles': {'spine-tile-a.stl': 1, 'spine-tile-b.stl': 1},
-        'tile size': [sx / 2, sy, p.floor + p.spine_wall_height],
-        'keys per tray': 2, 'print surface height above bed': p.floor + Wb,
-    }
+    # Optional spine tray: the box standing on its narrow side. Not part of the
+    # shop's workflow (the sides take stickers) — generated only on request.
+    stiles = None
+    if p.with_spine_tray:
+        sl, sw = L + 2 * c, Hb + 2 * c
+        spine, sx, sy, sjx, sjy = jig_body(p, sl, sw, p.spine_wall_height, 2, 1, window=False)
+        stiles = cut_tiles(spine, sx, sy, sjx, sjy)
+        write_stl(stiles[(0, 0)], os.path.join(p.out, 'spine-tile-a.stl'))
+        write_stl(stiles[(1, 0)].translate([-sx / 2, 0, 0]), os.path.join(p.out, 'spine-tile-b.stl'))
+        report['parts']['spine tray'] = {
+            'outer': [sx, sy, p.floor + p.spine_wall_height], 'pocket': [sl, sw, p.spine_wall_height],
+            'pocket origin from tray corner': [p.wall, p.wall], 'tiles': {'spine-tile-a.stl': 1, 'spine-tile-b.stl': 1},
+            'tile size': [sx / 2, sy, p.floor + p.spine_wall_height],
+            'keys per tray': 2, 'print surface height above bed': p.floor + Wb,
+        }
 
     # The key.
     write_stl(key_solid(p), os.path.join(p.out, 'key.stl'))
     report['parts']['key'] = {'file': 'key.stl', 'size': p.key, 'slot fit per side': p.key_fit}
 
     # Material estimate (PLA 1.24 g/cm3, solid).
-    vol = {'face-tile-a': tiles[(0, 0)].volume(), 'face-tile-b': tiles[(1, 0)].volume(),
-           'spine-tile-a': stiles[(0, 0)].volume(), 'spine-tile-b': stiles[(1, 0)].volume(), 'key': key_solid(p).volume()}
+    vol = {'face-tile-a': tiles[(0, 0)].volume(), 'face-tile-b': tiles[(1, 0)].volume(), 'key': key_solid(p).volume()}
+    if stiles: vol.update({'spine-tile-a': stiles[(0, 0)].volume(), 'spine-tile-b': stiles[(1, 0)].volume()})
     report['solid volume cm3'] = {k: round(v / 1000, 1) for k, v in vol.items()}
     with open(os.path.join(p.out, 'jig-report.json'), 'w') as f:
         json.dump(report, f, indent=2)

@@ -42,33 +42,6 @@
       "keys to join two jigs": 4,
       "print surface height above bed": 51.0
     },
-    "spine tray": {
-      "outer": [
-        326.0,
-        71.0,
-        56.0
-      ],
-      "pocket": [
-        302.0,
-        47.0,
-        50.0
-      ],
-      "pocket origin from tray corner": [
-        12.0,
-        12.0
-      ],
-      "tiles": {
-        "spine-tile-a.stl": 1,
-        "spine-tile-b.stl": 1
-      },
-      "tile size": [
-        163.0,
-        71.0,
-        56.0
-      ],
-      "keys per tray": 2,
-      "print surface height above bed": 216.0
-    },
     "key": {
       "file": "key.stl",
       "size": [
@@ -83,8 +56,6 @@
   "solid volume cm3": {
     "face-tile-a": 106.2,
     "face-tile-b": 106.3,
-    "spine-tile-a": 289.6,
-    "spine-tile-b": 289.6,
     "key": 0.8
   }
 }

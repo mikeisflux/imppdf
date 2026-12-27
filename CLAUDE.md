@@ -64,11 +64,12 @@ Breaking any of them produces files the RIP rejects or prints wrong.
    parametric `make_jig.py` + STLs: interlocking tiles with bowtie keys, two
    jigs lock together for two boxes a pass). **The box goes in ERECTED**
    (owner, 2026-12-27), 300 × 210 × 45 outside: face jig for A and B (box on
-   a big face, print surface 51 mm up), spine tray for C (box standing on
-   its sticker side, 210 tall — print surface 216 mm up; check the head
-   clearance before relying on it). The printed panels are RENAMED:
-   **A = the old B (306 × 210), B = the old D (306 × 208), C = C (306 × 45)**;
-   the old 45 mm A side is NOT printed (crystal sticker), E is the glue tab.
+   a big face, print surface 51 mm up). **Only the two big faces are
+   printed** (owner: "we will not be printing face C at all, we will print a
+   sheet of stickers for that") — NEITHER 45 mm side goes under the heads,
+   so there is no spine tray and no C file. The faces are RENAMED:
+   **A = the old B (306 × 210), B = the old D (306 × 208)**; the old A and C
+   sides take crystal stickers, E is the glue tab.
    `layout: 'folded'` is the default (`DIVINITY_BOX_FOLDED_PANELS`; a saved
    job with no `layout` runs folded): one page per panel in the PDF, one TIFF
    per panel (`divinityBoxTiff({ panel })`, `divinityBoxFoldedTiffs`, zipped

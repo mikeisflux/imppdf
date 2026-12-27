@@ -51,7 +51,7 @@ def render(parts, path, size=(1600, 1100), title=''):
     img.save(path)
     print('wrote', path)
 
-A, B, SA, SB, K = load('face-tile-a'), load('face-tile-b'), load('spine-tile-a'), load('spine-tile-b'), load('key')
+A, B, K = load('face-tile-a'), load('face-tile-b'), load('key')
 ox, oy = 326.0, 236.0          # face jig outer (from jig-report.json)
 sx, sy = 326.0, 71.0
 grey, dark, blue, brass = (205, 205, 200), (150, 150, 146), (90, 120, 200), (210, 170, 70)
@@ -60,15 +60,11 @@ def face_jig(x0, y0):
     return [(place(A, 0, x0, y0), grey), (place(B, 0, x0 + ox / 2, y0), dark),
             (place(B, 180, x0 + ox / 2, y0 + oy), grey), (place(A, 180, x0 + ox, y0 + oy), dark)]
 
-# 1. Two face jigs locked side by side, boxes in them, a spine tray locked on the long side with a box standing in it.
+# 1. Two face jigs locked side by side, a box in each (one shown, one pocket empty).
 box_mesh = trimesh.creation.box([300, 210, 45]); box_mesh.apply_translation([150, 105, 22.5])
 parts = face_jig(0, 0) + face_jig(ox, 0)
-for x0 in (0, ox):
-    parts.append((place(box_mesh, 0, x0 + 13, 13, 6), (40, 40, 40)))
-parts += [(place(SA, 0, 0, oy), grey), (place(SB, 0, sx / 2, oy), dark)]
-stand = trimesh.creation.box([300, 45, 210]); stand.apply_translation([150, 22.5, 105])
-parts.append((place(stand, 0, 13, oy + 13, 6), (40, 40, 40)))
-render(parts, 'preview-assembly.png', title='Two face jigs (A/B up) locked together, spine tray (C up) on the long side — boxes in black')
+parts.append((place(box_mesh, 0, ox + 13, 13, 6), (40, 40, 40)))
+render(parts, 'preview-assembly.png', title='Two face jigs locked together — two boxes a pass, face A or B up (one box shown)')
 
 # 2. One face tile seen from below with keys hovering over its slots.
 tx, ty = ox / 2, oy / 2

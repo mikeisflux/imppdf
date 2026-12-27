@@ -1,10 +1,10 @@
 # Divinity Box print jig (3D-printed, interlocking)
 
-A UV-flatbed fixture that holds a **folded** Divinity Box so one face is printed
-at a time, instead of printing the flat blank. Two jigs lock together for two
-boxes per pass, and any number chain the same way.
+A UV-flatbed fixture that holds a **folded** Divinity Box lying on a big face,
+so face A and then face B are printed, instead of printing the flat blank. Two
+jigs lock together for two boxes per pass, and any number chain the same way.
 
-![Two jigs locked together with a spine tray](preview-assembly.png)
+![Two jigs locked together](preview-assembly.png)
 
 ## What the box is, as the jig sees it
 
@@ -17,10 +17,9 @@ panels A and C). The tool now calls the printed faces:
 |---|---|---|---|
 | **A** | B | 300 × 210 | face jig, box lying flat, A up |
 | **B** | D | 300 × 208 | face jig, box turned over, B up |
-| **C** | C | 300 × 45 | spine tray, box standing on its other side, C up |
 
-The other 45 mm side (old panel A) is not printed; it takes a crystal
-sticker. E is the glue tab.
+Neither 45 mm side (old panels A and C) is printed; they take a sheet of
+stickers. E is the glue tab. So the jig is one fixture, the face jig.
 
 **Measure a real folded box before printing the jig** (outside length, width
 and thickness, with a caliper) and regenerate the files with those numbers.
@@ -40,13 +39,10 @@ finished jigs mate wall to wall the same way.
 |---|---|---|
 | `stl/face-tile-a.stl` | 2 per jig | corner tile of the face jig |
 | `stl/face-tile-b.stl` | 2 per jig | its mirror image |
-| `stl/spine-tile-a.stl` | 1 per tray | half of the spine tray |
-| `stl/spine-tile-b.stl` | 1 per tray | the other half |
-| `stl/key.stl` | 8 per jig, 2 per tray, 4 per joint between jigs | bowtie key, 20 × 12 × 4 mm |
+| `stl/key.stl` | 8 per jig, 4 per joint between jigs | bowtie key, 20 × 12 × 4 mm |
 
 For **two boxes at a time** print 4 × tile a, 4 × tile b, 20 keys (16 inside
-the jigs, 4 to lock the two together). Add one spine tray (2 tiles, 2 keys,
-4 more to lock it onto a face jig) for face C.
+the jigs, 4 to lock the two together).
 
 Sizes with the default parameters (`stl/jig-report.json` has the numbers for
 whatever you generate):
@@ -54,13 +50,9 @@ whatever you generate):
 | | Outer | Pocket | Tile | Height | Print surface above the bed |
 |---|---|---|---|---|---|
 | Face jig | 326 × 236 × 21 | 302 × 212, walls 15 high | 163 × 118 | 21 | 6 + 45 = **51 mm** |
-| Spine tray | 326 × 71 × 56 | 302 × 47, walls 50 high | 163 × 71 | 56 | 6 + 210 = **216 mm** |
 
-**Check the printer's head clearance before relying on the spine tray.** The
-box stands 210 mm tall in it. If the flatbed cannot lift the heads that far,
-face C has to be printed with the box collapsed flat instead: generate a face
-jig with `--box 300 260 4` (a collapsed box is 300 × ~260 and two boards
-thick) and print A + C together on one side, B on the other.
+(`make_jig.py --with-spine-tray` also writes a tray that stands the box on
+its side, 216 mm tall under the heads. It is not part of the workflow.)
 
 ## Assembly
 
@@ -72,8 +64,7 @@ thick) and print A + C together on one side, B on the other.
 3. For two boxes, butt the second jig against the first, long side to long
    side or end to end, and key the two walls together with 4 keys. The slots
    on every outer wall line up whichever way the jigs meet.
-4. The spine tray keys onto a face jig's long side the same way.
-5. The dimple on top of the wall at one corner is the **origin corner**. Put
+4. The dimple on top of the wall at one corner is the **origin corner**. Put
    that corner at the flatbed's origin (or measure from it) and set the RIP's
    image origin from the table below.
 
@@ -87,11 +78,10 @@ in it with 1 mm clearance. The TIFFs from the tool are 306 mm wide (300 trim
 |---|---|---|---|
 | A | `divinity-box-panel-A.tif` | x = 10 mm (13 − 3 bleed), y = 13 mm | 306 × 210 |
 | B | `divinity-box-panel-B.tif` | x = 10 mm, y = 13 mm | 306 × 208 |
-| C | `divinity-box-panel-C.tif` | x = 10 mm, y = 13 mm, in the spine tray | 306 × 45 |
 
 With the bleed off the images are 300 wide and start at x = 13. For the
 second jig add its pitch: 326 mm along X when the jigs are end to end, 236 mm
-along Y when they are side by side (the spine tray's pitch is 71).
+along Y when they are side by side.
 
 The first print on a new jig is a test: print face A, check that the art
 reaches both ends of the box by the 3 mm bleed and sits square on the face,
@@ -102,7 +92,7 @@ and put any offset into the RIP origin, not into the file.
 - Flat, as the files come: bottom on the bed, the key slots print as 12 mm
   bridges at 4 mm height, no supports.
 - PLA or PETG, 0.2 mm layers, 3 perimeters, 15–20 % infill. A tile is about
-  106 cm³ solid (≈ 55 g at 20 % infill); a spine tile is 290 cm³ solid.
+  106 cm³ solid (≈ 55 g at 20 % infill).
 - Keys: print several, flat. If they are loose, regenerate with `--key-fit
   0.1`; if they will not go in, `--key-fit 0.2`.
 - Print **one tile a, one tile b and two keys first**, join them, and check
@@ -125,8 +115,8 @@ Useful parameters:
 | `--clearance` | 1.0 | gap between box and wall, per side |
 | `--wall` | 12 | pocket wall thickness |
 | `--floor` | 6 | floor under the box |
-| `--face-wall-height` | 15 | wall height above the floor, face jig |
-| `--spine-wall-height` | 50 | wall height above the floor, spine tray |
+| `--face-wall-height` | 15 | wall height above the floor |
+| `--with-spine-tray` | off | also write the side-standing tray |
 | `--key LEN END NECK THK` | 20 12 8 4 | bowtie key |
 | `--key-fit` | 0.15 | slot oversize per side |
 

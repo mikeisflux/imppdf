@@ -309,8 +309,8 @@ export function defaultSettings(type: StepType): StepSettings {
       // foldMarks default OFF: this is a borderless, zero-bleed box — no crop,
       // cut, registration, or fold marks on the artwork unless explicitly asked.
       // layout 'folded' (owner, 2026-12-27): the box is printed FOLDED in the
-      // jig, one panel per file — A (old B, 210), B (old D, 208), C (45); the
-      // old A side gets a crystal sticker. 'flat' keeps the legacy 306 × 575.
+      // jig, one panel per file — A (old B, 210), B (old D, 208); both 45 mm
+      // sides get crystal stickers. 'flat' keeps the legacy 306 × 575.
       return { layout: 'folded', sideBleed: true, a: null, b: null, c: null, d: null, fit: 'cover', whiteUnder: true, varnish: false, foldMarks: false, knockoutBlack: true, knockoutMinAreaFrac: 0.02, protectSubject: true };
     case 'editpdf':
       return {};

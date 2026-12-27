@@ -3797,18 +3797,18 @@ export const DIVINITY_BOX_SHEET_MM = { wMm: DBOX_SHEET_W_MM, hMm: DBOX_SHEET_H_M
 // FOLDED workflow (owner, 2026-12-27): the box is no longer printed as a flat
 // — the flat blank's surface was never consistent and a head was lost to it.
 // The boxes are folded up, ready to ship, and printed ONE PANEL AT A TIME in
-// the 3D-printed jig (docs/jigs/divinity-box-jig). The small side (the old
-// 45 mm panel A) is not printed any more — it gets a crystal sticker — and E
-// is the glue tab. The printed panels are RENAMED for the jig:
-//   A = the old B (306 × 210), B = the old D (306 × 208), C stays C (306 × 45).
-// The storage slots keep their old keys (b, d, c) so a saved job's art stays
+// the 3D-printed jig (docs/jigs/divinity-box-jig). Neither 45 mm side is
+// printed any more (owner: "we will not be printing face C at all, we will
+// print a sheet of stickers for that") — both get crystal stickers — and E
+// is the glue tab. The two big faces are RENAMED for the jig:
+//   A = the old B (306 × 210), B = the old D (306 × 208).
+// The storage slots keep their old keys (b, d) so a saved job's art stays
 // attached. Each panel is its own file: a panel-sized page in the PDF and a
 // panel-sized TIFF, composited by the SAME compositor as the flat (rules 1–6,
 // 8–10 unchanged), with the 3 mm side bleed kept unless `sideBleed` is off.
 export const DIVINITY_BOX_FOLDED_PANELS = [
   { key: 'b', label: 'A', hMm: 210 },
   { key: 'd', label: 'B', hMm: 208 },
-  { key: 'c', label: 'C', hMm: 45 },
 ] as const;
 export type DivinityBoxPanelKey = 'a' | 'b' | 'c' | 'd';
 interface DboxLayout {
@@ -3855,8 +3855,8 @@ export interface DivinityBoxOptions {
    *  white under the art on white paper. Export always builds them. */
   spotPlates?: boolean;
   /** 'folded' (the shop's workflow since 2026-12-27): one page / one TIFF per
-   *  printed panel — A (old B, 210), B (old D, 208), C (45) — for the box
-   *  printed folded in the jig. 'flat': the legacy 306 × 575 flat. */
+   *  printed panel — A (old B, 210), B (old D, 208) — for the box printed
+   *  folded in the jig; the sides take stickers. 'flat': the legacy flat. */
   layout?: 'flat' | 'folded';
   /** Folded only: keep the 3 mm bleed left and right (306 wide, default) or
    *  cut the panel to its 300 trim. */
@@ -4194,7 +4194,7 @@ export async function divinityBoxTiff(opts: DivinityBoxOptions & { dpi?: number;
 }
 
 /** The folded workflow's files: one TIFF per printed panel that has art,
- *  named by the jig's letters (A = 210, B = 208, C = 45). */
+ *  named by the jig's letters (A = 210, B = 208). */
 export async function divinityBoxFoldedTiffs(opts: DivinityBoxOptions & { dpi?: number }): Promise<{ key: DivinityBoxPanelKey; label: string; name: string; bytes: Uint8Array }[]> {
   const out: { key: DivinityBoxPanelKey; label: string; name: string; bytes: Uint8Array }[] = [];
   for (const p of DIVINITY_BOX_FOLDED_PANELS) {

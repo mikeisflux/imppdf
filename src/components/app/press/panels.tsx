@@ -954,7 +954,7 @@ function DivinityBoxPanel(p: PanelProps) {
   return (
     <>
       <Section label="// LAYOUT" help="How the box goes under the heads. Folded is the shop's workflow: the box is folded up, ready to ship, and each printed panel is its own file placed in the jig. Flat is the old 306 × 575 blank.">
-        <Radio label="Folded box in the jig" sub="One panel per file — A 306 × 210, B 306 × 208, C 306 × 45. The small side gets a crystal sticker." on={folded} onSelect={() => up({ layout: 'folded' })} />
+        <Radio label="Folded box in the jig" sub="One panel per file — A 306 × 210, B 306 × 208. The 45 mm sides get crystal stickers." on={folded} onSelect={() => up({ layout: 'folded' })} />
         <Radio label="Flat blank (legacy)" sub="The whole 306 × 575 flat — panels 45 / 210 / 45 / 208 / 45 with 5 mm breaks" on={!folded} onSelect={() => up({ layout: 'flat' })} />
         {folded && (
           <div style={{ marginTop: 8 }}>
@@ -964,7 +964,7 @@ function DivinityBoxPanel(p: PanelProps) {
       </Section>
       {folded ? (
         <div className="pe-note" style={{ marginBottom: 12 }}>
-          Each panel comes out as its <b>own page and its own TIFF</b> at the panel&apos;s exact size — <b>A 306 × 210</b>, <b>B 306 × 208</b>, <b>C 306 × 45 mm</b> (300 trim + 3 mm bleed each side, 1:1). Nothing is laid out on a sheet: place each file in the RIP at the jig pocket&apos;s origin and print that face. The white under-base (spot <b>W1</b>) and the varnish (<b>V1</b>) are built exactly as before, per panel.
+          Each face comes out as its <b>own page and its own TIFF</b> at the panel&apos;s exact size — <b>A 306 × 210</b>, <b>B 306 × 208 mm</b> (300 trim + 3 mm bleed each side, 1:1). The two 45 mm sides are not printed; they take a sheet of stickers. Nothing is laid out on a sheet: place each file in the RIP at the jig pocket&apos;s origin and print that face. The white under-base (spot <b>W1</b>) and the varnish (<b>V1</b>) are built exactly as before, per panel.
         </div>
       ) : (
         <div className="pe-note" style={{ marginBottom: 12 }}>
@@ -973,7 +973,7 @@ function DivinityBoxPanel(p: PanelProps) {
         </div>
       )}
       <Section label="// PANELS" help={folded
-        ? 'Each printed panel takes its own artwork (PDF or image), fitted to the panel and clipped to it. A and B are the two big faces, C the printed 45 mm side; the other side is not printed (crystal sticker), E is the glue tab.'
+        ? 'Each printed face takes its own artwork (PDF or image), fitted to the panel and clipped to it. A and B are the two big faces; the 45 mm sides are not printed (stickers), E is the glue tab.'
         : 'Each panel takes its own artwork (PDF or image), placed at its exact size on the flat and clipped to it — nothing prints in the 5 mm breaks. Panel E is a no-print glue tab.'}>
         {panels.map((panel) => {
           const art = s[panel.key] as { name: string } | null | undefined;
