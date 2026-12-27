@@ -57,7 +57,24 @@ Breaking any of them produces files the RIP rejects or prints wrong.
    same subject protection, so the open white expanse gets no color, no W1
    and no V1 and the box shows through, while a small white highlight or a
    white shirt on the subject still prints. Never make it global or default.
-7. **Geometry (owner spec, 2026-09-30, supersedes the 572 mm sheet and its
+7. **THE BOX IS PRINTED FOLDED, ONE PANEL PER FILE (owner, 2026-12-27).**
+   Printing the flat blank is over — its surface was never consistent and a
+   head was lost to it. The boxes are folded up, ready to ship, and printed
+   one face at a time in the 3D-printed jig (`docs/jigs/divinity-box-jig`,
+   parametric `make_jig.py` + STLs: interlocking tiles with bowtie keys, two
+   jigs lock together for two boxes a pass). The printed panels are RENAMED:
+   **A = the old B (306 × 210), B = the old D (306 × 208), C = C (306 × 45)**;
+   the old 45 mm A side is NOT printed (crystal sticker), E is the glue tab.
+   `layout: 'folded'` is the default (`DIVINITY_BOX_FOLDED_PANELS`; a saved
+   job with no `layout` runs folded): one page per panel in the PDF, one TIFF
+   per panel (`divinityBoxTiff({ panel })`, `divinityBoxFoldedTiffs`, zipped
+   from the panel), each EXACTLY the panel — 306 wide with the 3 mm side
+   bleed, 300 with `sideBleed` off — composited by the SAME compositor as the
+   flat (`composeDivinityBoxPanel` → `composeDivinityLayout`), so rules 1–6
+   and 8–10 hold unchanged per panel. The storage slots keep the old keys
+   (b, d, c) so saved art stays attached. `layout: 'flat'` keeps the legacy
+   flat below, on the switch; never remove it, never make it the default.
+   **Legacy flat geometry (owner spec, 2026-09-30, supersedes the 572 mm sheet and its
    bleed into the fold zones): sheet 306 × 575 mm = trim 300 × 575 + 3 mm
    bleed LEFT+RIGHT only. A 2 mm no-art OFFSET at the top, then panels
    45 / 210 / 45 / 208 / 45 with 5 mm HARD BREAKS between them that carry

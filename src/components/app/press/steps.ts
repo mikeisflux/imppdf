@@ -308,7 +308,10 @@ export function defaultSettings(type: StepType): StepSettings {
       // panel because the box is black, with optional gloss varnish (V1).
       // foldMarks default OFF: this is a borderless, zero-bleed box — no crop,
       // cut, registration, or fold marks on the artwork unless explicitly asked.
-      return { a: null, b: null, c: null, d: null, fit: 'cover', whiteUnder: true, varnish: false, foldMarks: false, knockoutBlack: true, knockoutMinAreaFrac: 0.02, protectSubject: true };
+      // layout 'folded' (owner, 2026-12-27): the box is printed FOLDED in the
+      // jig, one panel per file — A (old B, 210), B (old D, 208), C (45); the
+      // old A side gets a crystal sticker. 'flat' keeps the legacy 306 × 575.
+      return { layout: 'folded', sideBleed: true, a: null, b: null, c: null, d: null, fit: 'cover', whiteUnder: true, varnish: false, foldMarks: false, knockoutBlack: true, knockoutMinAreaFrac: 0.02, protectSubject: true };
     case 'editpdf':
       return {};
     case 'booklet':
@@ -826,6 +829,9 @@ export async function runPipeline(bytes: Uint8Array, steps: WorkflowStep[], forE
         // ignores the pipeline input entirely.
         const art = (v: { bytes?: Uint8Array } | null | undefined) => (v?.bytes ? { bytes: v.bytes } : null);
         b = await imposeDivinityBox({
+          // A job saved before the folded workflow has no `layout`: it runs
+          // folded too — the shop no longer prints the flat.
+          layout: s.layout === 'flat' ? 'flat' : 'folded', sideBleed: s.sideBleed !== false,
           a: art(s.a), b: art(s.b), c: art(s.c), d: art(s.d),
           fit: (s.fit ?? 'cover') as 'cover' | 'contain' | 'stretch',
           whiteUnder: s.whiteUnder !== false, varnish: !!s.varnish, foldMarks: s.foldMarks !== false,

@@ -835,3 +835,35 @@ test('imposeNUp fixed bleed on a plain page: drawn into cell + bleed, never sque
   near(places[0]!.sx, 1); near(places[0]!.sy, 1);
   near(places[0]!.x, (612 - 180) / 2 - 9); near(places[0]!.y, (792 - 252) / 2 - 9);
 });
+
+/* FOLDED Divinity Box (owner, 2026-12-27): printed folded in the jig, one
+   panel per file. A = old B (210), B = old D (208), C = C (45); the old A side
+   is not printed. Each page is exactly the panel; nothing else is drawn. */
+test('Divinity Box folded: one panel-sized page per printed panel, A/B/C = old b/d/c', async () => {
+  const { imposeDivinityBox, DIVINITY_BOX_FOLDED_PANELS, divinityBoxLayout } = await import('../src/lib/imposition-toolkit/impose.ts');
+  assert.deepEqual(DIVINITY_BOX_FOLDED_PANELS.map((p) => [p.key, p.label, p.hMm]), [['b', 'A', 210], ['d', 'B', 208], ['c', 'C', 45]]);
+  const panel = (w: number, h: number) => pdfOf(1, w * 72 / 25.4, h * 72 / 25.4);
+  const out = await imposeDivinityBox({
+    layout: 'folded',
+    a: { bytes: await panel(306, 45) },      // the sticker side: never printed
+    b: { bytes: await panel(306, 210) },
+    c: { bytes: await panel(306, 45) },
+    d: { bytes: await panel(306, 208) },
+    whiteUnder: true, varnish: true, spotPlates: false,
+  });
+  const doc = await PDFDocument.load(out);
+  assert.equal(doc.getPageCount(), 3, 'A, B, C — the old A side is not a page');
+  const mm = (pt: number) => pt * 25.4 / 72;
+  const sizes = doc.getPages().map((p) => [Math.round(mm(p.getWidth()) * 10) / 10, Math.round(mm(p.getHeight()) * 10) / 10]);
+  assert.deepEqual(sizes, [[306, 210], [306, 208], [306, 45]]);
+  // Only the panels with art make a page; no bleed cuts the panel to its 300 trim.
+  const two = await PDFDocument.load(await imposeDivinityBox({
+    layout: 'folded', sideBleed: false, b: { bytes: await panel(306, 210) }, c: { bytes: await panel(306, 45) }, spotPlates: false,
+  }));
+  assert.deepEqual(two.getPages().map((p) => [Math.round(mm(p.getWidth())), Math.round(mm(p.getHeight()))]), [[300, 210], [300, 45]]);
+  // The layout helper: a single folded panel composes on its own canvas; the flat is unchanged.
+  assert.deepEqual(divinityBoxLayout({ layout: 'folded' }, 'd'), { wMm: 306, hMm: 208, panels: [{ key: 'd', label: 'B', topMm: 0, hMm: 208, wMm: 306 }] });
+  assert.equal(divinityBoxLayout({ layout: 'flat' }).hMm, 575);
+  // No art at all still gives one (blank) A page.
+  assert.equal((await PDFDocument.load(await imposeDivinityBox({ layout: 'folded', spotPlates: false }))).getPageCount(), 1);
+});

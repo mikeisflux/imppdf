@@ -3794,6 +3794,38 @@ export const DIVINITY_BOX_BREAKS_MM = DIVINITY_BOX_PANELS.map((p) => ({
 }));
 export const DIVINITY_BOX_SHEET_MM = { wMm: DBOX_SHEET_W_MM, hMm: DBOX_SHEET_H_MM, topOffsetMm: DBOX_TOP_OFFSET_MM } as const;
 
+// FOLDED workflow (owner, 2026-12-27): the box is no longer printed as a flat
+// — the flat blank's surface was never consistent and a head was lost to it.
+// The boxes are folded up, ready to ship, and printed ONE PANEL AT A TIME in
+// the 3D-printed jig (docs/jigs/divinity-box-jig). The small side (the old
+// 45 mm panel A) is not printed any more — it gets a crystal sticker — and E
+// is the glue tab. The printed panels are RENAMED for the jig:
+//   A = the old B (306 × 210), B = the old D (306 × 208), C stays C (306 × 45).
+// The storage slots keep their old keys (b, d, c) so a saved job's art stays
+// attached. Each panel is its own file: a panel-sized page in the PDF and a
+// panel-sized TIFF, composited by the SAME compositor as the flat (rules 1–6,
+// 8–10 unchanged), with the 3 mm side bleed kept unless `sideBleed` is off.
+export const DIVINITY_BOX_FOLDED_PANELS = [
+  { key: 'b', label: 'A', hMm: 210 },
+  { key: 'd', label: 'B', hMm: 208 },
+  { key: 'c', label: 'C', hMm: 45 },
+] as const;
+export type DivinityBoxPanelKey = 'a' | 'b' | 'c' | 'd';
+interface DboxLayout {
+  wMm: number; hMm: number;
+  panels: readonly { key: DivinityBoxPanelKey; label: string; topMm: number; hMm: number; wMm: number }[];
+}
+/** The canvas and panel rectangles a box job composes into: the whole flat,
+ *  or ONE folded panel (`panel`) on a page of its own size. */
+export function divinityBoxLayout(opts: Pick<DivinityBoxOptions, 'layout' | 'sideBleed'>, panel?: DivinityBoxPanelKey): DboxLayout {
+  if ((opts.layout ?? 'flat') === 'flat' && !panel) {
+    return { wMm: DBOX_SHEET_W_MM, hMm: DBOX_SHEET_H_MM, panels: DIVINITY_BOX_PANELS };
+  }
+  const wMm = opts.sideBleed === false ? DBOX_TRIM_W_MM : DBOX_SHEET_W_MM;
+  const fp = DIVINITY_BOX_FOLDED_PANELS.find((p) => p.key === panel) ?? DIVINITY_BOX_FOLDED_PANELS[0];
+  return { wMm, hMm: fp.hMm, panels: [{ key: fp.key, label: fp.label, topMm: 0, hMm: fp.hMm, wMm }] };
+}
+
 export interface DivinityBoxArt { bytes: Uint8Array; page?: number }
 export interface DivinityBoxOptions {
   a?: DivinityBoxArt | null; b?: DivinityBoxArt | null; c?: DivinityBoxArt | null; d?: DivinityBoxArt | null;
@@ -3822,9 +3854,77 @@ export interface DivinityBoxOptions {
    *  too slow to run on every keystroke and invisible in the preview anyway —
    *  white under the art on white paper. Export always builds them. */
   spotPlates?: boolean;
+  /** 'folded' (the shop's workflow since 2026-12-27): one page / one TIFF per
+   *  printed panel — A (old B, 210), B (old D, 208), C (45) — for the box
+   *  printed folded in the jig. 'flat': the legacy 306 × 575 flat. */
+  layout?: 'flat' | 'folded';
+  /** Folded only: keep the 3 mm bleed left and right (306 wide, default) or
+   *  cut the panel to its 300 trim. */
+  sideBleed?: boolean;
 }
 
 export async function imposeDivinityBox(opts: DivinityBoxOptions): Promise<Uint8Array> {
+  if ((opts.layout ?? 'flat') === 'folded') return imposeDivinityBoxFolded(opts);
+  return imposeDivinityBoxFlat(opts);
+}
+
+/* FOLDED: one page per printed panel, each page exactly the panel (306 or
+   300 × its height), art clipped to it, W1/V1 as real plates from the same
+   compositor run on that panel alone. Panels with no art are left out; a job
+   with no art at all gets one blank A page so there is something to show. */
+async function imposeDivinityBoxFolded(opts: DivinityBoxOptions): Promise<Uint8Array> {
+  const PL = await import('pdf-lib');
+  const { PDFDocument } = PL;
+  const MM = PT / 25.4;
+  const fit = opts.fit ?? 'cover';
+  const out = await PDFDocument.create();
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  let colorSrc: any = null;
+  const keys = DIVINITY_BOX_FOLDED_PANELS.filter((p) => opts[p.key]?.bytes).map((p) => p.key);
+  if (!keys.length) keys.push(DIVINITY_BOX_FOLDED_PANELS[0].key);
+  for (const key of keys) {
+    const L = divinityBoxLayout(opts, key);
+    const pageW = L.wMm * MM, pageH = L.hMm * MM;
+    const pg = out.addPage([pageW, pageH]);
+    const art = opts[key];
+    let drawn = false;
+    if (art?.bytes) {
+      try {
+        const src = await PDFDocument.load(art.bytes.slice(), { ignoreEncryption: true });
+        const pages = src.getPages();
+        if (pages.length) {
+          const idx = Math.min(pages.length, Math.max(1, Math.round(art.page ?? 1))) - 1;
+          const p = pages[idx]!;
+          const [emb] = await out.embedPages([p]);
+          const sz = p.getSize();
+          if (!colorSrc) colorSrc = src;
+          let dw = pageW, dh = pageH, dx = 0, dy = 0;
+          if (fit !== 'stretch' && sz.width && sz.height) {
+            const sc = fit === 'cover' ? Math.max(pageW / sz.width, pageH / sz.height) : Math.min(pageW / sz.width, pageH / sz.height);
+            dw = sz.width * sc; dh = sz.height * sc; dx = (pageW - dw) / 2; dy = (pageH - dh) / 2;
+          }
+          pg.pushOperators(PL.pushGraphicsState(), PL.rectangle(0, 0, pageW, pageH), PL.clip(), PL.endPath());
+          pg.drawPage(emb!, { x: dx, y: dy, width: dw, height: dh });
+          pg.pushOperators(PL.popGraphicsState());
+          drawn = true;
+        }
+      } catch { /* unreadable art: blank panel page */ }
+    }
+    if (drawn && opts.spotPlates !== false && (opts.whiteUnder !== false || opts.varnish)) {
+      let plate: Awaited<ReturnType<typeof composeDivinityBox>> | null = null;
+      try { plate = await composeDivinityBoxPanel(opts, opts.spotDpi ?? 150, key); } catch { plate = null; }
+      if (plate) {
+        const cache: SepCache = new Map();
+        if (opts.whiteUnder !== false) await drawDivinitySpotPlate(PL, out, pg, cache, plate, 4, 'W1', { r: 1, g: 1, b: 1 }, true, pageW, pageH);
+        if (opts.varnish) await drawDivinitySpotPlate(PL, out, pg, cache, plate, 5, 'V1', { r: 0.85, g: 0.86, b: 0.92 }, false, pageW, pageH);
+      }
+    }
+  }
+  if (colorSrc) await carryColorContext(colorSrc, out);
+  return out.save();
+}
+
+async function imposeDivinityBoxFlat(opts: DivinityBoxOptions): Promise<Uint8Array> {
   const PL = await import('pdf-lib');
   const { PDFDocument, rgb } = PL;
   const MM = PT / 25.4;
@@ -3921,13 +4021,25 @@ export async function imposeDivinityBox(opts: DivinityBoxOptions): Promise<Uint8
 export async function composeDivinityBox(
   opts: DivinityBoxOptions, dpi: number,
 ): Promise<{ W: number; H: number; spp: number; buf: Uint8Array }> {
+  return composeDivinityLayout(opts, dpi, divinityBoxLayout({ layout: 'flat' }));
+}
+/** ONE folded panel on its own canvas (306 or 300 × its height) — the same
+ *  compositor, the same rules; only the canvas and the panel list differ. */
+export async function composeDivinityBoxPanel(
+  opts: DivinityBoxOptions, dpi: number, panel: DivinityBoxPanelKey,
+): Promise<{ W: number; H: number; spp: number; buf: Uint8Array }> {
+  return composeDivinityLayout(opts, dpi, divinityBoxLayout({ layout: 'folded', sideBleed: opts.sideBleed }, panel));
+}
+async function composeDivinityLayout(
+  opts: DivinityBoxOptions, dpi: number, L: DboxLayout,
+): Promise<{ W: number; H: number; spp: number; buf: Uint8Array }> {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const pdfjs: any = await import('pdfjs-dist');
   try { pdfjs.GlobalWorkerOptions.workerSrc = (await import('pdfjs-dist/build/pdf.worker.min.mjs?url')).default; } catch { /* bundler resolves worker */ }
 
   const pxPerMm = dpi / 25.4;
-  const W = Math.max(1, Math.round(DBOX_SHEET_W_MM * pxPerMm));
-  const H = Math.max(1, Math.round(DBOX_SHEET_H_MM * pxPerMm));
+  const W = Math.max(1, Math.round(L.wMm * pxPerMm));
+  const H = Math.max(1, Math.round(L.hMm * pxPerMm));
   // RGB + a transparency alpha + the two spot channels the RIP needs, IN ORDER:
   // R G B A W1 V1. RGB (not CMYK) so it opens; the alpha carries the artwork's
   // transparency so empty areas print NOTHING (the black box shows) instead of
@@ -3941,7 +4053,7 @@ export async function composeDivinityBox(
     typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(w, h)
       : Object.assign(document.createElement('canvas'), { width: w, height: h });
 
-  for (const panel of DIVINITY_BOX_PANELS) {
+  for (const panel of L.panels) {
     const art = opts[panel.key];
     if (!art?.bytes) continue;
     let img: Uint8ClampedArray, pwPx: number, phPx: number;
@@ -4054,10 +4166,14 @@ export async function composeDivinityBox(
   return { W, H, spp, buf };
 }
 
-export async function divinityBoxTiff(opts: DivinityBoxOptions & { dpi?: number }): Promise<Uint8Array> {
+export async function divinityBoxTiff(opts: DivinityBoxOptions & { dpi?: number; panel?: DivinityBoxPanelKey }): Promise<Uint8Array> {
   const { encodeRgbSpotTiff } = await import('./tiff');
   const dpi = opts.dpi ?? 300;
-  const { W, H, spp, buf } = await composeDivinityBox(opts, dpi);
+  // `panel`: ONE folded panel on its own canvas — the file the jig workflow
+  // prints. Otherwise the whole flat.
+  const { W, H, spp, buf } = opts.panel
+    ? await composeDivinityBoxPanel(opts, dpi, opts.panel)
+    : await composeDivinityBox(opts, dpi);
 
   // SPOT-CHANNEL POLARITY — DO NOT CHANGE: Photoshop spot channels are like a
   // layer mask filled with black where ink prints: 0 (black) = 100% ink,
@@ -4075,6 +4191,18 @@ export async function divinityBoxTiff(opts: DivinityBoxOptions & { dpi?: number 
   // assigning the working space to an untagged file (which shifts every color).
   const { srgbProfile } = await import('./srgb-profile');
   return encodeRgbSpotTiff({ width: W, height: H, interleaved: buf, spotNames: ['W1', 'V1'], alpha: true, iccProfile: srgbProfile(), dpi });
+}
+
+/** The folded workflow's files: one TIFF per printed panel that has art,
+ *  named by the jig's letters (A = 210, B = 208, C = 45). */
+export async function divinityBoxFoldedTiffs(opts: DivinityBoxOptions & { dpi?: number }): Promise<{ key: DivinityBoxPanelKey; label: string; name: string; bytes: Uint8Array }[]> {
+  const out: { key: DivinityBoxPanelKey; label: string; name: string; bytes: Uint8Array }[] = [];
+  for (const p of DIVINITY_BOX_FOLDED_PANELS) {
+    if (!opts[p.key]?.bytes) continue;
+    const bytes = await divinityBoxTiff({ ...opts, layout: 'folded', panel: p.key });
+    out.push({ key: p.key, label: p.label, name: `divinity-box-panel-${p.label}.tif`, bytes });
+  }
+  return out;
 }
 
 // ── Trim to artwork ─────────────────────────────────────────────────────────
@@ -4369,14 +4497,32 @@ async function drawDivinitySpotPlate(
 export async function divinityBoxProof(opts: DivinityBoxOptions & { dpi?: number }): Promise<Uint8Array> {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const PL: any = await import('pdf-lib');
-  const { PDFDocument, rgb } = PL;
-  const dpi = opts.dpi ?? 150;                 // a proof doesn't need press res
-  const MM = PT / 25.4;
-  const sheetW = DBOX_SHEET_W_MM * MM, sheetH = DBOX_SHEET_H_MM * MM;
-  const plate = await composeDivinityBox(opts, dpi);
-  const { W, H, spp, buf } = plate;
-
+  const { PDFDocument } = PL;
   const out = await PDFDocument.create();
+  if ((opts.layout ?? 'flat') === 'folded') {
+    // One proof page per printed panel, each from its own single-panel composite.
+    const keys = DIVINITY_BOX_FOLDED_PANELS.filter((p) => opts[p.key]?.bytes).map((p) => p.key);
+    if (!keys.length) keys.push(DIVINITY_BOX_FOLDED_PANELS[0].key);
+    for (const key of keys) {
+      const L = divinityBoxLayout(opts, key);
+      const plate = await composeDivinityBoxPanel(opts, opts.dpi ?? 150, key);
+      await divinityProofPage(PL, out, plate, L.wMm, L.hMm, opts, false);
+    }
+    return out.save();
+  }
+  const plate = await composeDivinityBox(opts, opts.dpi ?? 150);   // a proof doesn't need press res
+  await divinityProofPage(PL, out, plate, DBOX_SHEET_W_MM, DBOX_SHEET_H_MM, opts, !!opts.foldMarks);
+  return out.save();
+}
+async function divinityProofPage(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  PL: any, out: any, plate: { W: number; H: number; spp: number; buf: Uint8Array },
+  wMm: number, hMm: number, opts: DivinityBoxOptions, foldMarks: boolean,
+): Promise<void> {
+  const { rgb } = PL;
+  const MM = PT / 25.4;
+  const sheetW = wMm * MM, sheetH = hMm * MM;
+  const { W, H, spp, buf } = plate;
   const pg = out.addPage([sheetW, sheetH]);
   const cache: SepCache = new Map();
 
@@ -4401,8 +4547,8 @@ export async function divinityBoxProof(opts: DivinityBoxOptions & { dpi?: number
 
   if (opts.varnish) await drawDivinitySpotPlate(PL, out, pg, cache, plate, 5, 'V1', { r: 0.85, g: 0.86, b: 0.92 }, false, sheetW, sheetH);
 
-  // Fold ticks in the no-print gaps, same as the layout PDF.
-  if (opts.foldMarks) {
+  // Fold ticks in the no-print gaps, same as the layout PDF (flat only).
+  if (foldMarks) {
     const tick = 0.22 * PT, wgt = 0.5;
     for (const f of DBOX_FOLDS_MM) {
       const y = sheetH - f * MM;
@@ -4410,7 +4556,6 @@ export async function divinityBoxProof(opts: DivinityBoxOptions & { dpi?: number
       pg.drawLine({ start: { x: sheetW - tick, y }, end: { x: sheetW, y }, thickness: wgt, color: rgb(0, 0, 0) });
     }
   }
-  return out.save();
 }
 
 // ── Perfect-bound cover ─────────────────────────────────────────────────────

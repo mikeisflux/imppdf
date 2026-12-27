@@ -1,7 +1,7 @@
 'use client';
 import React, { useEffect, useRef, useState } from 'react';
 import '@/lib/polyfills';
-import { zineSheetLayout, zinePanels, orientCell, replicateGrid, DIVINITY_BOX_PANELS, RAISED_METAL_DEFAULTS as RM, type ZineFormat } from '@/lib/imposition-toolkit/impose';
+import { zineSheetLayout, zinePanels, orientCell, replicateGrid, DIVINITY_BOX_PANELS, DIVINITY_BOX_FOLDED_PANELS, RAISED_METAL_DEFAULTS as RM, type ZineFormat } from '@/lib/imposition-toolkit/impose';
 import {
   fitDivinityCards, sheetDefaults, type DivinityCardSheet, CUT_LINE_MM, LETTER_BLADES_MM,
   LAYOUT_W_MM, LAYOUT_L_MM, LAYOUT_BLEED_MM,
@@ -919,6 +919,12 @@ function ReplicatePanel(p: PanelProps) {
 // ── Divinity Box (four-panel box flat with white/varnish spots) ─────────────
 function DivinityBoxPanel(p: PanelProps) {
   const { s, up, onLoadSource, sourceBytes } = p;
+  // The shop prints the box FOLDED in the jig (owner, 2026-12-27) — one panel
+  // per file. A job saved before that has no `layout` and runs folded too.
+  const folded = s.layout !== 'flat';
+  const panels: readonly { key: 'a' | 'b' | 'c' | 'd'; label: string; hMm: number; wMm: number }[] = folded
+    ? DIVINITY_BOX_FOLDED_PANELS.map((q) => ({ ...q, wMm: s.sideBleed === false ? 300 : 306 }))
+    : DIVINITY_BOX_PANELS;
   // Self-heal, same as the cover tool: panels attached in an earlier session
   // with no armed source leave the editor stuck on "Drop a PDF to start".
   const armed = useRef(false);
@@ -947,12 +953,29 @@ function DivinityBoxPanel(p: PanelProps) {
   };
   return (
     <>
-      <div className="pe-note" style={{ marginBottom: 12 }}>
-        Full flat box layout — <b>306 × 575 mm</b> incl. 3&nbsp;mm bleed left+right (trim 300 × 575, 1:1). A 2 mm offset at the top, then panels 45 / 210 / 45 / 208 / 45 with <b>5 mm hard breaks</b> between them; the offset and the breaks carry no art. Upload artwork for each printable panel below; art spans the full width so the side trims cut through ink.
-        Because the box is black, a white under-base (spot <b>W1</b>) prints behind every panel; add gloss varnish (spot <b>V1</b>) if you need it.
-      </div>
-      <Section label="// PANELS" help="Each panel takes its own artwork (PDF or image), placed at its exact size on the flat and clipped to it — nothing prints in the 5 mm breaks. Panel E is a no-print glue tab.">
-        {DIVINITY_BOX_PANELS.map((panel) => {
+      <Section label="// LAYOUT" help="How the box goes under the heads. Folded is the shop's workflow: the box is folded up, ready to ship, and each printed panel is its own file placed in the jig. Flat is the old 306 × 575 blank.">
+        <Radio label="Folded box in the jig" sub="One panel per file — A 306 × 210, B 306 × 208, C 306 × 45. The small side gets a crystal sticker." on={folded} onSelect={() => up({ layout: 'folded' })} />
+        <Radio label="Flat blank (legacy)" sub="The whole 306 × 575 flat — panels 45 / 210 / 45 / 208 / 45 with 5 mm breaks" on={!folded} onSelect={() => up({ layout: 'flat' })} />
+        {folded && (
+          <div style={{ marginTop: 8 }}>
+            <Check icon="crop" label="Keep the 3 mm side bleed (306 mm wide)" sub="Off: the panel is cut to its 300 mm trim" checked={s.sideBleed !== false} onChange={(v) => up({ sideBleed: v })} />
+          </div>
+        )}
+      </Section>
+      {folded ? (
+        <div className="pe-note" style={{ marginBottom: 12 }}>
+          Each panel comes out as its <b>own page and its own TIFF</b> at the panel&apos;s exact size — <b>A 306 × 210</b>, <b>B 306 × 208</b>, <b>C 306 × 45 mm</b> (300 trim + 3 mm bleed each side, 1:1). Nothing is laid out on a sheet: place each file in the RIP at the jig pocket&apos;s origin and print that face. The white under-base (spot <b>W1</b>) and the varnish (<b>V1</b>) are built exactly as before, per panel.
+        </div>
+      ) : (
+        <div className="pe-note" style={{ marginBottom: 12 }}>
+          Full flat box layout — <b>306 × 575 mm</b> incl. 3&nbsp;mm bleed left+right (trim 300 × 575, 1:1). A 2 mm offset at the top, then panels 45 / 210 / 45 / 208 / 45 with <b>5 mm hard breaks</b> between them; the offset and the breaks carry no art. Upload artwork for each printable panel below; art spans the full width so the side trims cut through ink.
+          Because the box is black, a white under-base (spot <b>W1</b>) prints behind every panel; add gloss varnish (spot <b>V1</b>) if you need it.
+        </div>
+      )}
+      <Section label="// PANELS" help={folded
+        ? 'Each printed panel takes its own artwork (PDF or image), fitted to the panel and clipped to it. A and B are the two big faces, C the printed 45 mm side; the other side is not printed (crystal sticker), E is the glue tab.'
+        : 'Each panel takes its own artwork (PDF or image), placed at its exact size on the flat and clipped to it — nothing prints in the 5 mm breaks. Panel E is a no-print glue tab.'}>
+        {panels.map((panel) => {
           const art = s[panel.key] as { name: string } | null | undefined;
           return (
             <div key={panel.key} className="pe-gang-job">
@@ -1005,81 +1028,109 @@ function DivinityBoxPanel(p: PanelProps) {
           </>
         )}
       </Section>
-      <Section label="// MARKS" help="Off by default — no marks touch the artwork. Enable only if your finisher wants tiny fold ticks on the break centers (49.5 / 264.5 / 314.5 / 527.5 mm).">
-        <Check icon="foldmarks" label="Fold ticks (off = no marks at all)" sub="Tiny guides in the panel gaps only — never over the art" checked={!!s.foldMarks} onChange={(v) => up({ foldMarks: v })} />
-      </Section>
-      <DivinityBoxTiffExport s={s} up={up} />
+      {!folded && (
+        <Section label="// MARKS" help="Off by default — no marks touch the artwork. Enable only if your finisher wants tiny fold ticks on the break centers (49.5 / 264.5 / 314.5 / 527.5 mm).">
+          <Check icon="foldmarks" label="Fold ticks (off = no marks at all)" sub="Tiny guides in the panel gaps only — never over the art" checked={!!s.foldMarks} onChange={(v) => up({ foldMarks: v })} />
+        </Section>
+      )}
+      <DivinityBoxTiffExport s={s} up={up} folded={folded} panels={panels} />
     </>
   );
 }
 
-// Production TIFF export: uncompressed, interleaved CMYK + W1/V1 spot channels.
-function DivinityBoxTiffExport({ s, up }: { s: StepSettings; up: (patch: StepSettings) => void }) {
-  const [busy, setBusy] = useState(false);
+// Production TIFF export: uncompressed, interleaved RGB + alpha + W1/V1 spot channels.
+function DivinityBoxTiffExport({ s, up, folded, panels }: {
+  s: StepSettings; up: (patch: StepSettings) => void; folded: boolean;
+  panels: readonly { key: 'a' | 'b' | 'c' | 'd'; label: string; hMm: number; wMm: number }[];
+}) {
+  const [busy, setBusy] = useState<string>('');
   const [err, setErr] = useState('');
   const dpi = s.tiffDpi ?? 300;
-  const hasArt = ['a', 'b', 'c', 'd'].some((k) => (s[k] as { bytes?: Uint8Array } | null)?.bytes);
-  async function download() {
-    setBusy(true); setErr('');
+  const art = (v: { bytes?: Uint8Array } | null | undefined) => (v?.bytes ? { bytes: v.bytes } : null);
+  const withArt = panels.filter((q) => (s[q.key] as { bytes?: Uint8Array } | null)?.bytes);
+  const hasArt = withArt.length > 0;
+  const boxOpts = () => ({
+    layout: (folded ? 'folded' : 'flat') as 'folded' | 'flat', sideBleed: s.sideBleed !== false,
+    a: art(s.a), b: art(s.b), c: art(s.c), d: art(s.d),
+    fit: (s.fit ?? 'cover') as 'cover' | 'contain' | 'stretch',
+    whiteUnder: s.whiteUnder !== false, varnish: !!s.varnish, knockoutBlack: s.knockoutBlack !== false,
+    knockoutMinAreaFrac: s.knockoutMinAreaFrac ?? 0.02, protectSubject: s.protectSubject !== false,
+    whiteBg: (s.whiteBg ?? {}) as Partial<Record<'a' | 'b' | 'c' | 'd', boolean>>,
+  });
+  // Folded: ONE panel's TIFF, or every panel's in a zip. Flat: the whole flat.
+  async function download(panel?: 'a' | 'b' | 'c' | 'd') {
+    setBusy(panel ?? 'all'); setErr('');
     try {
-      const { divinityBoxTiff, downloadFile } = await import('@/lib/imposition-toolkit/impose');
-      const art = (v: { bytes?: Uint8Array } | null | undefined) => (v?.bytes ? { bytes: v.bytes } : null);
-      const tiff = await divinityBoxTiff({
-        a: art(s.a), b: art(s.b), c: art(s.c), d: art(s.d),
-        fit: (s.fit ?? 'cover') as 'cover' | 'contain' | 'stretch',
-        whiteUnder: s.whiteUnder !== false, varnish: !!s.varnish, knockoutBlack: s.knockoutBlack !== false,
-        knockoutMinAreaFrac: s.knockoutMinAreaFrac ?? 0.02, protectSubject: s.protectSubject !== false, dpi,
-        whiteBg: s.whiteBg ?? {},
-      });
-      downloadFile(tiff, 'divinity-box.tif', 'image/tiff');
+      const { divinityBoxTiff, divinityBoxFoldedTiffs, downloadFile } = await import('@/lib/imposition-toolkit/impose');
+      if (!folded) {
+        downloadFile(await divinityBoxTiff({ ...boxOpts(), dpi }), 'divinity-box.tif', 'image/tiff');
+      } else if (panel) {
+        const label = panels.find((q) => q.key === panel)?.label ?? panel.toUpperCase();
+        downloadFile(await divinityBoxTiff({ ...boxOpts(), dpi, panel }), `divinity-box-panel-${label}.tif`, 'image/tiff');
+      } else {
+        const files = await divinityBoxFoldedTiffs({ ...boxOpts(), dpi });
+        const { zipStore } = await import('@/lib/imposition-toolkit/zip');
+        downloadFile(zipStore(files.map((f) => ({ name: f.name, bytes: f.bytes }))), 'divinity-box-panels.zip', 'application/zip');
+      }
     } catch (e) { setErr(e instanceof Error ? e.message : 'TIFF export failed.'); }
-    finally { setBusy(false); }
+    finally { setBusy(''); }
   }
   // Proof PDF built from the SAME compositor as the TIFF, so its W1/V1 are real
-  // Separation plates that follow the artwork (and the knockout and choke) —
-  // unlike the fast vector layout PDF, whose spots are solid panel rectangles.
+  // Separation plates that follow the artwork (and the knockout and choke).
   async function downloadProof() {
-    setBusy(true); setErr('');
+    setBusy('proof'); setErr('');
     try {
       const { divinityBoxProof, downloadPdf } = await import('@/lib/imposition-toolkit/impose');
-      const art = (v: { bytes?: Uint8Array } | null | undefined) => (v?.bytes ? { bytes: v.bytes } : null);
-      const pdf = await divinityBoxProof({
-        a: art(s.a), b: art(s.b), c: art(s.c), d: art(s.d),
-        fit: (s.fit ?? 'cover') as 'cover' | 'contain' | 'stretch',
-        whiteUnder: s.whiteUnder !== false, varnish: !!s.varnish, knockoutBlack: s.knockoutBlack !== false,
-        knockoutMinAreaFrac: s.knockoutMinAreaFrac ?? 0.02, protectSubject: s.protectSubject !== false,
-        foldMarks: !!s.foldMarks, dpi: s.proofDpi ?? 150, whiteBg: s.whiteBg ?? {},
-      });
+      const pdf = await divinityBoxProof({ ...boxOpts(), foldMarks: !folded && !!s.foldMarks, dpi: s.proofDpi ?? 150 });
       downloadPdf(pdf, 'divinity-box-proof.pdf');
     } catch (e) { setErr(e instanceof Error ? e.message : 'Proof export failed.'); }
-    finally { setBusy(false); }
+    finally { setBusy(''); }
   }
   return (
-    <Section label="// TIFF EXPORT" help="Uncompressed, interleaved RGB TIFF with the W1 (white) and V1 (varnish) spot channels after it — the file your RIP opens for a black box.">
+    <Section label="// TIFF EXPORT" help={folded
+      ? 'One uncompressed, interleaved RGB TIFF per printed panel, with the W1 (white) and V1 (varnish) spot channels after the RGB and alpha — each the exact panel size, for the RIP to place at the jig pocket.'
+      : 'Uncompressed, interleaved RGB TIFF with the W1 (white) and V1 (varnish) spot channels after it — the file your RIP opens for a black box.'}>
       <div className="pe-row" style={{ gap: 8, alignItems: 'center' }}>
         <span className="pe-label" style={{ width: 56 }}>DPI</span>
         <select className="pe-select" value={dpi} onChange={(e) => up({ tiffDpi: Number(e.target.value) })} style={{ width: 130 }}>
           <option value={300}>300 (recommended)</option><option value={360}>360</option><option value={600}>600 (fine detail)</option>
         </select>
         <span style={{ flex: 1 }} />
-        <button className="pe-btn" onClick={download} disabled={busy || !hasArt}>{busy ? 'Rendering…' : 'Download TIFF'}</button>
+        {!folded && <button className="pe-btn" onClick={() => download()} disabled={!!busy || !hasArt}>{busy === 'all' ? 'Rendering…' : 'Download TIFF'}</button>}
       </div>
+      {folded && (
+        <>
+          {panels.map((q) => {
+            const has = withArt.some((w) => w.key === q.key);
+            return (
+              <div key={q.key} className="pe-row" style={{ gap: 8, alignItems: 'center', marginTop: 8 }}>
+                <span className="pe-label" style={{ flex: 1 }}>Panel {q.label} <span className="pe-label-sm">· {q.wMm} × {q.hMm} mm{has ? '' : ' · no art'}</span></span>
+                <button className="pe-btn" onClick={() => download(q.key)} disabled={!!busy || !has}>{busy === q.key ? 'Rendering…' : `Download TIFF ${q.label}`}</button>
+              </div>
+            );
+          })}
+          <div className="pe-row" style={{ gap: 8, alignItems: 'center', marginTop: 8 }}>
+            <span className="pe-label" style={{ flex: 1 }}>All panels with art</span>
+            <button className="pe-btn" onClick={() => download()} disabled={!!busy || !hasArt}>{busy === 'all' ? 'Rendering…' : `Download all (${withArt.length}) as zip`}</button>
+          </div>
+        </>
+      )}
       <div className="pe-row" style={{ gap: 8, alignItems: 'center', marginTop: 8 }}>
         <span className="pe-label" style={{ width: 56 }}>Proof</span>
         <select className="pe-select" value={s.proofDpi ?? 150} onChange={(e) => up({ proofDpi: Number(e.target.value) })} style={{ width: 130 }}>
           <option value={100}>100 dpi</option><option value={150}>150 dpi</option><option value={300}>300 dpi</option>
         </select>
         <span style={{ flex: 1 }} />
-        <button className="pe-btn" onClick={downloadProof} disabled={busy || !hasArt}>{busy ? 'Rendering…' : 'Download Proof PDF'}</button>
+        <button className="pe-btn" onClick={downloadProof} disabled={!!busy || !hasArt}>{busy === 'proof' ? 'Rendering…' : 'Download Proof PDF'}</button>
       </div>
       <div className="pe-note" style={{ marginTop: 8 }}>
-        The proof carries <b>real W1/V1 separation plates</b> built by the same compositor as the TIFF, so the knockout, the artwork&apos;s own transparency and the 3&nbsp;px white choke all show up when you check separations. (The step&apos;s own PDF stays a fast vector preview while you work; on export it carries the same real plates.)
+        The proof carries <b>real W1/V1 separation plates</b> built by the same compositor as the TIFF{folded ? ', one page per panel' : ''}, so the knockout, the artwork&apos;s own transparency and the 3&nbsp;px white choke all show up when you check separations. (The step&apos;s own PDF stays a fast vector preview while you work; on export it carries the same real plates.)
       </div>
       <div className="pe-note" style={{ marginTop: 8 }}>
         Channels, in order: <b>R G B + transparency + W1 + V1</b> — 8-bit RGB with an alpha and the white/varnish spots, no compression, interleaved. (RGB, not CMYK, so it opens.) Transparency is respected everywhere: any area with no art — an empty panel, the gaps, around a logo — stays transparent and prints nothing, so the black box shows through. White & varnish follow the artwork, choked <b>3&nbsp;px</b> so no white halo shows past the art.
       </div>
       <div className="pe-note" style={{ marginTop: 6 }}>
-        Use <b>300 dpi</b> — that&apos;s the file resolution an Epson X600 UV workflow wants. The head&apos;s 720×1440 is the RIP&apos;s output/screening resolution, not the file&apos;s; a 1440&nbsp;dpi file would be ~3&nbsp;GB and the RIP would just downsample it. 600 is only for very fine linework (≈575&nbsp;MB).
+        Use <b>300 dpi</b> — that&apos;s the file resolution an Epson X600 UV workflow wants. The head&apos;s 720×1440 is the RIP&apos;s output/screening resolution, not the file&apos;s; a 1440&nbsp;dpi file would be ~3&nbsp;GB and the RIP would just downsample it. 600 is only for very fine linework.
       </div>
       {err && <div className="form-error" style={{ marginTop: 8 }}>{err}</div>}
     </Section>
