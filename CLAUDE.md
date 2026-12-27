@@ -60,9 +60,9 @@ Breaking any of them produces files the RIP rejects or prints wrong.
 7. **THE BOX IS PRINTED FOLDED, ONE PANEL PER FILE (owner, 2026-12-27).**
    Printing the flat blank is over — its surface was never consistent and a
    head was lost to it. The boxes are folded up, ready to ship, and printed
-   one face at a time in the 3D-printed jig (`docs/jigs/divinity-box-jig`,
-   parametric `make_jig.py` + STLs: interlocking tiles with bowtie keys, two
-   jigs lock together for two boxes a pass). **The box goes in ERECTED**
+   one face at a time in the owner's 3D-printed jig (interlocking tiles with
+   bowtie keys, two jigs lock together for two boxes a pass; the jig files
+   are the owner's and are NOT kept in this repo — owner, 2026-12-27). **The box goes in ERECTED**
    (owner, 2026-12-27), 300 × 210 × 45 outside: face jig for A and B (box on
    a big face, print surface 51 mm up). **Only the two big faces are
    printed** (owner: "we will not be printing face C at all, we will print a
