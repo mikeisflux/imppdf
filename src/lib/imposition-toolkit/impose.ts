@@ -3797,7 +3797,7 @@ export const DIVINITY_BOX_SHEET_MM = { wMm: DBOX_SHEET_W_MM, hMm: DBOX_SHEET_H_M
 // FOLDED workflow (owner, 2026-12-27): the box is no longer printed as a flat
 // — the flat blank's surface was never consistent and a head was lost to it.
 // The boxes are folded up, ready to ship, and printed ONE PANEL AT A TIME in
-// the 3D-printed jig (docs/jigs/divinity-box-jig). Neither 45 mm side is
+// the shop's 3D-printed jig. Neither 45 mm side is
 // printed any more (owner: "we will not be printing face C at all, we will
 // print a sheet of stickers for that") — both get crystal stickers — and E
 // is the glue tab. The two big faces are RENAMED for the jig:
