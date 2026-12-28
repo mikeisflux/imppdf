@@ -3017,8 +3017,8 @@ function DivinityStickersPanel({ s, up, sourceBytes, pageSizes = [], pageCount =
       </Section>
       <Section label="// PLATES" help="W1 follows each sticker's shape, choked a few pixels inside its edge so a hair of misregistration never shows a white halo. V1 is the sealant over the print, never choked.">
         <Check icon="droplet" label="White page is transparent" sub="Flood from the sheet's edges through white: what it reaches is background and gets no ink; white inside a bordered sticker stays" checked={whiteBg} onChange={(v) => up({ whiteBg: v })} />
-        <Check icon="flip" label="Mirror the sheet" sub="Off: the file is the sheet as you see it. Tick only for a reverse print on clear film viewed through the back." checked={!!s.mirror} onChange={(v) => up({ mirror: v })} />
-        <Check icon="droplet" label="Gloss varnish (V1)" sub="The first layer down on clear stock, against the film; unchoked" checked={s.varnish !== false} onChange={(v) => up({ varnish: v })} />
+        <Check icon="flip" label="Mirror the sheet" sub="Off (the sheet is printed face-up, as you see it). Only for a reverse print on clear film viewed through the back." checked={!!s.mirror} onChange={(v) => up({ mirror: v })} />
+        <Check icon="droplet" label="Gloss varnish (V1)" sub="The top coat over the color; unchoked" checked={s.varnish !== false} onChange={(v) => up({ varnish: v })} />
         <div className="pe-row" style={{ gap: 8, alignItems: 'center', marginTop: 8 }}>
           <span className="pe-label-sm">White choke</span>
           <input className="pe-input" type="number" min={0} max={8} value={s.chokePx ?? 3} onChange={(e) => up({ chokePx: Math.max(0, Math.min(8, Number(e.target.value) || 0)) })} style={{ width: 60 }} />
@@ -3029,7 +3029,7 @@ function DivinityStickersPanel({ s, up, sourceBytes, pageSizes = [], pageCount =
           </select>
         </div>
       </Section>
-      <Section label="// THREE LAYER FILES" help="Three TIFFs whose channels are exactly RGB, R, G, B, W1 and V1 — no transparency channel — identical pixel size, each carrying ink in only its own layer, numbered in print order: 1 varnish (V1 only — first down, against the clear film), 2 color (RGB only), 3 white (W1 only, choked — last, the backing). The RGB of the varnish and white files is white, so they lay down no color.">
+      <Section label="// THREE LAYER FILES" help="Three TIFFs whose channels are exactly R, G, B, W1 and V1 — no transparency channel — identical pixel size, each carrying ink in only its own layer, numbered in print order: 1 white (W1 only, choked — on the bottom), 2 color (RGB only), 3 varnish (V1 only — on top). The RGB of the white and varnish files is white, so they lay down no color.">
         <div className="pe-row" style={{ gap: 8, alignItems: 'center' }}>
           <button className="pe-btn" onClick={downloadLayers} disabled={busy || !sourceBytes}>{busy ? 'Rendering…' : 'Download 3 layer TIFFs (zip)'}</button>
           {err ? <span className="pe-note" style={{ margin: 0, color: '#c0392b' }}>{err}</span> : null}
@@ -3040,7 +3040,7 @@ function DivinityStickersPanel({ s, up, sourceBytes, pageSizes = [], pageCount =
         <div className="pe-row" style={{ gap: 8, alignItems: 'center' }}>
           <button className="pe-btn" onClick={download} disabled={busy || !sourceBytes}>{busy ? 'Rendering…' : 'Download combined TIFF'}</button>
         </div>
-        <div className="pe-note" style={{ marginTop: 8 }}>Layer order is the RIP&apos;s print mode, not the file&apos;s: for clear stock it is varnish, then color, then white on top as the backing.</div>
+        <div className="pe-note" style={{ marginTop: 8 }}>Layer order is the RIP&apos;s print mode, not the file&apos;s: white on the bottom, then the color, then the varnish on top. Not mirrored.</div>
       </Section>
     </>
   );

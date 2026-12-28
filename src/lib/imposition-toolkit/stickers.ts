@@ -24,12 +24,12 @@ export interface StickerSheetOptions {
   page?: number;          // 1-based (default 1)
   dpi?: number;           // default 300
   chokePx?: number;       // W1 choke (default 3)
-  varnish?: boolean;      // V1 plate (default ON: it is the first layer down on clear stock)
+  varnish?: boolean;      // V1 plate (default ON: the top coat over the color)
   whiteBg?: boolean;      // treat a white page background as transparent (default ON)
-  /** Mirror the sheet left-to-right (default OFF — owner: "doesn't need to be
-   *  mirrored"). On for a reverse print on clear film viewed through the
-   *  back; the layer order (varnish, color, white as the backing) is the
-   *  RIP's print mode either way; the file carries the plates. */
+  /** Mirror the sheet left-to-right (default OFF — owner, 2026-12-28: "there
+   *  should be no mirroring"; the sheet prints face-up, white on the bottom,
+   *  then color, then varnish). Left on the switch for a reverse print on
+   *  clear film viewed through the back; the file carries the plates. */
   mirror?: boolean;
   /** Smallest blob counted as a sticker, as a fraction of the sheet (default 0.0005 = 0.05%). */
   minStickerFrac?: number;
@@ -188,10 +188,11 @@ export async function divinityStickersTiff(bytes: Uint8Array, opts: StickerSheet
  * (owner: "the only channels in the file should be rgb r g b w1 and v1 and
  * it needs to be in every one") — each carrying ink in only its own layer,
  * identical pixel size (mirrored only when asked), numbered in print order
- * for clear stock:
- *   1-varnish  RGB white, V1 = the varnish plate, W1 empty
+ * (owner, 2026-12-28: "white layer on bottom, then the color, then the
+ * varnish" — the earlier varnish-first order was wrong):
+ *   1-white    RGB white, W1 = the white plate (choked), V1 empty
  *   2-color    RGB art composited over white, W1 and V1 empty
- *   3-white    RGB white, W1 = the white plate (choked), V1 empty
+ *   3-varnish  RGB white, V1 = the varnish plate, W1 empty
  * With no alpha, "no ink" is carried by WHITE RGB (no CMYK) and by the empty
  * spot channels; a soft sticker edge is the color blended over white.
  * Plain RGB masks (black where the ink goes) were tried first and the RIP
@@ -201,6 +202,11 @@ export async function divinityStickersTiff(bytes: Uint8Array, opts: StickerSheet
  * with the alpha.                                                          */
 
 export interface StickerLayer { name: string; bytes: Uint8Array; }
+
+/** The three layer files in PRINT ORDER: white on the bottom, then the
+ *  color, then the varnish on top (owner, 2026-12-28). The number in each
+ *  file name is its place in this list. */
+export const STICKER_LAYER_ORDER = ['white', 'color', 'varnish'] as const;
 
 /** Pure: the three files' 5-channel planes (R,G,B,W1,V1 — no alpha; spot
  *  channels inverted: 0 = full ink) from one RGBA render. */
@@ -240,10 +246,6 @@ export async function divinityStickersLayers(
   // Channels: R, G, B, W1, V1 — no transparency channel (owner).
   const enc = (p: Uint8Array) => encodeRgbSpotTiff({ width: w, height: h, interleaved: p, spotNames: ['W1', 'V1'], alpha: false, iccProfile: srgbProfile(), dpi });
   const base = (opts.baseName ?? 'divinity-stickers').replace(/\.[a-z0-9]+$/i, '');
-  const files: StickerLayer[] = [
-    { name: `${base}-1-varnish.tif`, bytes: enc(planes.varnish) },
-    { name: `${base}-2-color.tif`, bytes: enc(planes.color) },
-    { name: `${base}-3-white.tif`, bytes: enc(planes.white) },
-  ];
+  const files: StickerLayer[] = STICKER_LAYER_ORDER.map((layer, i) => ({ name: `${base}-${i + 1}-${layer}.tif`, bytes: enc(planes[layer]) }));
   return { files, stickers, w, h };
 }

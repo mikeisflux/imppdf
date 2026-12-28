@@ -89,6 +89,14 @@ test('mirrorRgba: left-to-right, every channel, odd and even widths', async () =
   }
 });
 
+test('sticker layer files print white, then color, then varnish on top — never mirrored by default', async () => {
+  const { STICKER_LAYER_ORDER } = await import('../src/lib/imposition-toolkit/stickers.ts');
+  assert.deepEqual([...STICKER_LAYER_ORDER], ['white', 'color', 'varnish']);
+  // The step's defaults (steps.ts cannot be imported here: path aliases): mirror off, varnish on.
+  const src = (await import('node:fs')).readFileSync(new URL('../src/components/app/press/steps.ts', import.meta.url), 'utf8');
+  assert.match(src, /case 'divinitystickers':[\s\S]{0,400}varnish: true, whiteBg: true, mirror: false/);
+});
+
 test('stickerLayerPlanes: three files with exactly R,G,B,W1,V1, ink only in its own layer, white RGB in the mask files', async () => {
   const { stickerLayerPlanes } = await import('../src/lib/imposition-toolkit/stickers.ts');
   const w = 40, h = 20;

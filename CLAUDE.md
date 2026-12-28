@@ -366,13 +366,15 @@ by explicit owner instruction — do not "fix" it to combine pages.
   without the transparency, so the transparent canvas's 0,0,0 showed as
   black patches over the sheet, and white is the value that lays down no
   CMYK even on a RIP that ignored the alpha.
-  **The sticker sheet is NOT mirrored** (owner, 2026-12-10: "doesn't need
-  to be mirrored") — `mirror` stays on the switch, default OFF, for a
-  reverse print on clear film viewed through the back. The X600 lays
-  varnish first, then color, then the WHITE LAST on top as the backing — so
-  V1 defaults ON here. That order is the
-  RIP's print mode; a TIFF carries plates, not print order, and the
-  channel order (rule 2) never changes. **The shop's flatbed is a Chinese
+  **The sticker sheet is NOT mirrored** (owner, 2026-12-10 "doesn't need
+  to be mirrored"; 2026-12-28 "there should be no mirroring") — `mirror`
+  stays on the switch, default OFF, for a reverse print on clear film
+  viewed through the back. **Print order is WHITE on the bottom, then the
+  COLOR, then the VARNISH on top** (owner, 2026-12-28: "i was completely
+  wrong" about the earlier varnish-first, white-last order — never go back
+  to it); V1 defaults ON here. That order is the RIP's print mode; a TIFF
+  carries plates, not print order, and the channel order (rule 2) never
+  changes. **The shop's flatbed is a Chinese
   UV printer driven through PrintExp, which takes a multi-layer job as
   SEPARATE image files, one per layer** (owner: "they should be three
   separate tiffs"): `divinityStickersLayers` writes three TIFFs whose
@@ -381,9 +383,9 @@ by explicit owner instruction — do not "fix" it to combine pages.
   to be in every one"; rules 1, 3–6 hold, the alpha of rule 2 is left out
   here and "no ink" is white RGB plus empty spots), identical
   pixel size, each carrying ink in ONLY its own layer,
-  numbered in print order — 1-varnish (RGB white, V1 = the plate, W1
-  empty), 2-color (the art, W1 and V1 empty), 3-white (RGB white, W1 = the
-  choked plate, V1 empty) — zipped. **Plain RGB masks (black where the ink
+  numbered in print order — 1-white (RGB white, W1 = the choked plate, V1
+  empty), 2-color (the art, W1 and V1 empty), 3-varnish (RGB white, V1 =
+  the plate, W1 empty) — zipped. **Plain RGB masks (black where the ink
   goes) were tried and the RIP printed them as COLOR — black ink on both
   layers. Never again:** the RIP reads spot channels, not masks, and the
   RGB of a non-color layer is WHITE so it lays down no CMYK whatever the
