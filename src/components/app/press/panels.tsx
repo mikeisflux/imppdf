@@ -2963,21 +2963,6 @@ function DivinityStickersPanel({ s, up, sourceBytes, pageSizes = [], pageCount =
   const sz = pageSizes[page - 1];
   const mmOf = (px: number) => r && sz ? (px / r.w) * (sz.wPt / 72 * 25.4) : 0;
   const smallest = r && r.stickers.length ? r.stickers.reduce((a, b) => (a.areaPx < b.areaPx ? a : b)) : null;
-  async function downloadLayers() {
-    if (!sourceBytes) return;
-    setBusy(true); setErr('');
-    try {
-      const { divinityStickersLayers } = await import('@/lib/imposition-toolkit/stickers');
-      const { downloadFile } = await import('@/lib/imposition-toolkit/impose');
-      const { zipStore } = await import('@/lib/imposition-toolkit/zip');
-      const { files } = await divinityStickersLayers(sourceBytes.slice(), {
-        page, dpi: s.tiffDpi ?? 300, chokePx: s.chokePx ?? 3, whiteBg, mirror: !!s.mirror,
-        baseName: `divinity-stickers${pageCount > 1 ? `-p${page}` : ''}`,
-      });
-      downloadFile(zipStore(files), `divinity-stickers${pageCount > 1 ? `-p${page}` : ''}-layers.zip`, 'application/zip');
-    } catch (e) { setErr(e instanceof Error ? e.message : 'Layer export failed.'); }
-    finally { setBusy(false); }
-  }
   async function download() {
     if (!sourceBytes) return;
     setBusy(true); setErr('');
@@ -3029,18 +3014,12 @@ function DivinityStickersPanel({ s, up, sourceBytes, pageSizes = [], pageCount =
           </select>
         </div>
       </Section>
-      <Section label="// THREE LAYER FILES" help="Three TIFFs whose channels are exactly R, G, B, W1 and V1 — no transparency channel — identical pixel size, each carrying ink in only its own layer, numbered in print order: 1 white (W1 only, choked — on the bottom), 2 color (RGB only), 3 varnish (V1 only — on top). The RGB of the white and varnish files is white, so they lay down no color.">
+      <Section label="// TIFF FOR THE FLATBED" help="One file, the same as the box: uncompressed, interleaved 8-bit RGB with the transparency and the W1 (white) and V1 (varnish) spot channels after it, Photoshop polarity (black = ink), sRGB-tagged. The RIP reads the W1 and V1 channels and prints white on the bottom, then the color, then the varnish on top.">
         <div className="pe-row" style={{ gap: 8, alignItems: 'center' }}>
-          <button className="pe-btn" onClick={downloadLayers} disabled={busy || !sourceBytes}>{busy ? 'Rendering…' : 'Download 3 layer TIFFs (zip)'}</button>
+          <button className="pe-btn" onClick={download} disabled={busy || !sourceBytes}>{busy ? 'Rendering…' : 'Download TIFF'}</button>
           {err ? <span className="pe-note" style={{ margin: 0, color: '#c0392b' }}>{err}</span> : null}
         </div>
-        <div className="pe-note" style={{ marginTop: 8 }}>Run them through the RIP exactly as the box file goes through it: it reads the W1 and V1 channels, so the varnish file prints only varnish and the white file prints only white. Never load them as color images.</div>
-      </Section>
-      <Section label="// ONE TIFF WITH SPOT CHANNELS" help="Uncompressed, interleaved 8-bit RGB with the transparency and the W1 (white) and V1 (varnish) spot channels after it, Photoshop polarity (black = ink), sRGB-tagged — the same file the box and the pens use, for a RIP that reads spot channels.">
-        <div className="pe-row" style={{ gap: 8, alignItems: 'center' }}>
-          <button className="pe-btn" onClick={download} disabled={busy || !sourceBytes}>{busy ? 'Rendering…' : 'Download combined TIFF'}</button>
-        </div>
-        <div className="pe-note" style={{ marginTop: 8 }}>Layer order is the RIP&apos;s print mode, not the file&apos;s: white on the bottom, then the color, then the varnish on top. Not mirrored.</div>
+        <div className="pe-note" style={{ marginTop: 8 }}>Normal printing: one file, white under every sticker, the color, the varnish on top. Not mirrored.</div>
       </Section>
     </>
   );

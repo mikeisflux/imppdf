@@ -182,6 +182,10 @@ export async function divinityStickersTiff(bytes: Uint8Array, opts: StickerSheet
 }
 
 /* ── Three layer files ─────────────────────────────────────────────────────────
+ * NOT IN THE PANEL (owner, 2026-12-28: "its just normal printing i shouldn't
+ * need 3 layered tiffs" — the sheet goes out as the ONE spot-channel TIFF
+ * above, like the box). Kept for a RIP that takes a multi-layer job as
+ * separate files, one per layer.
  * The shop's RIP reads the W1/V1 SPOT CHANNELS (that is how the box prints)
  * and hands PrintExp the layers. So "three separate tiffs" means three files
  * whose channels are EXACTLY R, G, B, W1, V1 — no transparency channel

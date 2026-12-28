@@ -374,23 +374,17 @@ by explicit owner instruction — do not "fix" it to combine pages.
   wrong" about the earlier varnish-first, white-last order — never go back
   to it); V1 defaults ON here. That order is the RIP's print mode; a TIFF
   carries plates, not print order, and the channel order (rule 2) never
-  changes. **The shop's flatbed is a Chinese
-  UV printer driven through PrintExp, which takes a multi-layer job as
-  SEPARATE image files, one per layer** (owner: "they should be three
-  separate tiffs"): `divinityStickersLayers` writes three TIFFs whose
-  channels are **EXACTLY R, G, B, W1, V1 — NO transparency channel** (owner:
-  "the only channels in the file should be rgb r g b w1 and v1 and it needs
-  to be in every one"; rules 1, 3–6 hold, the alpha of rule 2 is left out
-  here and "no ink" is white RGB plus empty spots), identical
-  pixel size, each carrying ink in ONLY its own layer,
-  numbered in print order — 1-white (RGB white, W1 = the choked plate, V1
-  empty), 2-color (the art, W1 and V1 empty), 3-varnish (RGB white, V1 =
-  the plate, W1 empty) — zipped. **Plain RGB masks (black where the ink
-  goes) were tried and the RIP printed them as COLOR — black ink on both
-  layers. Never again:** the RIP reads spot channels, not masks, and the
-  RGB of a non-color layer is WHITE so it lays down no CMYK whatever the
-  RIP does with the alpha. The combined TIFF stays as a second download.
-  The step itself is a pass-through; the TIFF is the panel's Download. The
+  changes. **THE FILE IS ONE TIFF, AS THE BOX** (owner, 2026-12-28: "its
+  just normal printing i shouldn't need 3 layered tiffs") — the panel's only
+  download is `divinityStickersTiff`. The three-layer export
+  (`divinityStickersLayers`: R, G, B, W1, V1 with NO transparency channel,
+  ink in only its own layer, numbered 1-white / 2-color / 3-varnish) was
+  built for a RIP that takes a multi-layer job as separate files; it stays
+  in the code, tested, OFF the panel — put it back only if the owner asks.
+  **Plain RGB masks (black where the ink goes) were tried and the RIP
+  printed them as COLOR — black ink on both layers. Never again:** the RIP
+  reads spot channels, not masks. The step itself is a pass-through; the
+  TIFF is the panel's Download. The
   editor's file picker now takes PNG/JPEG too (`imageToPdfAtSize`: the
   file's own pHYs / JFIF resolution, else 300 dpi) so a sheet lands 1:1 —
   the plain `imageToPdf` (page = pixels in points, 72 dpi) stays for art
