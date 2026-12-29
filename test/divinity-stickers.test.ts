@@ -76,6 +76,28 @@ test('imageDpi / imageToPdfAtSize: a PNG with pHYs lands at its own size, one wi
   assert.ok(Math.abs(s2.width - 600 / 150 * 72) < 0.05, `pHYs 150 dpi → 4 in wide, got ${s2.width / 72}`);
 });
 
+test('a file with its own transparency is taken as is: the white knockout never runs on it (a white sticker border next to transparent background survives)', async () => {
+  const { hasOwnTransparency, knockoutWhiteBackground } = await import('../src/lib/imposition-toolkit/stickers.ts');
+  const w = 30, h = 20;
+  const rgba = new Uint8Array(w * h * 4);                 // transparent PNG-style render
+  // a sticker: orange core with a 2 px WHITE border, on transparent ground
+  for (let y = 4; y < 16; y++) for (let x = 8; x < 22; x++) {
+    const i = (y * w + x) * 4, core = y >= 6 && y < 14 && x >= 10 && x < 20;
+    rgba[i] = 255; rgba[i + 1] = core ? 79 : 255; rgba[i + 2] = core ? 31 : 255; rgba[i + 3] = 255;
+  }
+  assert.equal(hasOwnTransparency(rgba), true);
+  const opaque = new Uint8Array(w * h * 4).fill(255);
+  assert.equal(hasOwnTransparency(opaque), false, 'a flat white page has no transparency of its own');
+  // What the knockout WOULD do to it: eat the white border through the transparent ground.
+  const copy = rgba.slice();
+  knockoutWhiteBackground(copy, w, h);
+  assert.equal(copy[(5 * w + 9) * 4 + 3], 0, 'the flood reaches the white border — which is why it must not run');
+  // The pipeline's rule: knockout only when !hasOwnTransparency — the border keeps alpha 255.
+  if (!hasOwnTransparency(rgba)) knockoutWhiteBackground(rgba, w, h);
+  assert.equal(rgba[(5 * w + 9) * 4 + 3], 255, 'white border kept');
+  assert.equal(rgba[(1 * w + 1) * 4 + 3], 0, 'ground still transparent');
+});
+
 test('mirrorRgba: left-to-right, every channel, odd and even widths', async () => {
   const { mirrorRgba } = await import('../src/lib/imposition-toolkit/stickers.ts');
   for (const w of [4, 5]) {

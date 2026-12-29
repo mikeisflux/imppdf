@@ -25,7 +25,7 @@ export interface StickerSheetOptions {
   dpi?: number;           // default 300
   chokePx?: number;       // W1 choke (default 3)
   varnish?: boolean;      // V1 plate (default ON: the top coat over the color)
-  whiteBg?: boolean;      // treat a white page background as transparent (default ON)
+  whiteBg?: boolean;      // treat a white page background as transparent (default ON; skipped when the file has transparency of its own)
   /** Mirror the sheet left-to-right (default OFF — owner, 2026-12-28: "there
    *  should be no mirroring"; the sheet prints face-up, white on the bottom,
    *  then color, then varnish). Left on the switch for a reverse print on
@@ -42,6 +42,16 @@ export interface StickerReport {
   stickers: StickerBox[];
   coverageFrac: number;             // ink coverage of the sheet after background removal
   hadTransparency: boolean;         // the render already carried alpha < 255 somewhere
+}
+
+/** Does the render carry transparency of its own (alpha < 250 somewhere)?
+ *  Then the alpha IS the coverage and the white-page knockout must NOT run
+ *  (owner, 2026-12-29: a PNG dropped in "is maintaining its transparency"):
+ *  the flood from the edges would walk through the transparent background
+ *  and eat the white border of every sticker it reached. */
+export function hasOwnTransparency(rgba: Uint8ClampedArray | Uint8Array): boolean {
+  for (let p = 3; p < rgba.length; p += 4) if (rgba[p]! < 250) return true;
+  return false;
 }
 
 /** Knock the WHITE page background out of an RGBA render, in place: every
@@ -158,9 +168,8 @@ async function renderPage(bytes: Uint8Array, page: number, dpi: number): Promise
 export async function inspectStickerSheet(bytes: Uint8Array, opts: StickerSheetOptions = {}): Promise<StickerReport> {
   const dpi = Math.min(opts.dpi ?? 300, 100);
   const { w, h, rgba } = await renderPage(bytes, opts.page ?? 1, dpi);
-  let hadTransparency = false;
-  for (let p = 3; p < rgba.length; p += 4) if (rgba[p]! < 250) { hadTransparency = true; break; }
-  if (opts.whiteBg !== false) knockoutWhiteBackground(rgba, w, h);
+  const hadTransparency = hasOwnTransparency(rgba);
+  if (opts.whiteBg !== false && !hadTransparency) knockoutWhiteBackground(rgba, w, h);
   const stickers = findStickers(rgba, w, h, opts.minStickerFrac ?? 0.0005);
   let ink = 0;
   for (let p = 3; p < rgba.length; p += 4) if (rgba[p]! > 0) ink++;
@@ -171,7 +180,7 @@ export async function inspectStickerSheet(bytes: Uint8Array, opts: StickerSheetO
 export async function divinityStickersTiff(bytes: Uint8Array, opts: StickerSheetOptions = {}): Promise<{ tiff: Uint8Array; stickers: number }> {
   const dpi = opts.dpi ?? 300;
   const { w, h, rgba } = await renderPage(bytes, opts.page ?? 1, dpi);
-  if (opts.whiteBg !== false) knockoutWhiteBackground(rgba, w, h);
+  if (opts.whiteBg !== false && !hasOwnTransparency(rgba)) knockoutWhiteBackground(rgba, w, h);
   const stickers = findStickers(rgba, w, h, opts.minStickerFrac ?? 0.0005).length;
   if (opts.mirror === true) mirrorRgba(rgba, w, h);
   const { buf } = pensPlanesFromRgba(rgba, w, h, { chokePx: opts.chokePx ?? 3, varnish: opts.varnish !== false, white: true });
@@ -241,7 +250,7 @@ export async function divinityStickersLayers(
 ): Promise<{ files: StickerLayer[]; stickers: number; w: number; h: number }> {
   const dpi = opts.dpi ?? 300;
   const { w, h, rgba } = await renderPage(bytes, opts.page ?? 1, dpi);
-  if (opts.whiteBg !== false) knockoutWhiteBackground(rgba, w, h);
+  if (opts.whiteBg !== false && !hasOwnTransparency(rgba)) knockoutWhiteBackground(rgba, w, h);
   const stickers = findStickers(rgba, w, h, opts.minStickerFrac ?? 0.0005).length;
   if (opts.mirror === true) mirrorRgba(rgba, w, h);
   const planes = stickerLayerPlanes(rgba, w, h, { chokePx: opts.chokePx ?? 3 });

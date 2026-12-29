@@ -356,6 +356,11 @@ by explicit owner instruction — do not "fix" it to combine pages.
   full at ≥245 — never a hard threshold), so everything the flood reaches
   is background and everything it cannot reach is a sticker: a white sticker
   with a border keeps its white, white inside a sticker is never touched.
+  **A file with transparency of its own (a PNG with alpha, a PDF with no
+  page fill — `hasOwnTransparency`, alpha < 250 anywhere) is taken AS IS:
+  the white knockout does NOT run on it** (owner, 2026-12-29: "make sure
+  that it is maintaining its transparency") — the flood walks through the
+  transparent ground and would eat every white sticker border it touched.
   The stickers are counted as connected coverage (8-connected, coarse grid,
   ≥0.05 % of the sheet) so the panel says what it found. Out as the X600
   TIFF (rules 1–6, 10) through the same plane builder as the pens: W1 =

@@ -2989,7 +2989,7 @@ function DivinityStickersPanel({ s, up, sourceBytes, pageSizes = [], pageCount =
             <div className="pe-note">
               <b>{r.stickers.length} sticker{r.stickers.length === 1 ? '' : 's'} found</b>{sz ? ` on a ${(sz.wPt / 72 * 25.4).toFixed(0)} × ${(sz.hPt / 72 * 25.4).toFixed(0)} mm sheet` : ''}, {(r.coverageFrac * 100).toFixed(1)}% of it ink.
               {smallest ? <> Smallest is {mmOf(smallest.w).toFixed(0)} × {mmOf(smallest.h).toFixed(0)} mm.</> : null}
-              {r.hadTransparency ? ' The file carries its own transparency.' : ' The file has no transparency of its own, so the white page is what gets knocked out.'}
+              {r.hadTransparency ? ' The file carries its own transparency, which is used as is — nothing is knocked out.' : ' The file has no transparency of its own, so the white page is what gets knocked out.'}
             </div>
           )}
         {pageCount > 1 && (
@@ -3001,7 +3001,7 @@ function DivinityStickersPanel({ s, up, sourceBytes, pageSizes = [], pageCount =
         )}
       </Section>
       <Section label="// PLATES" help="W1 follows each sticker's shape, choked a few pixels inside its edge so a hair of misregistration never shows a white halo. V1 is the sealant over the print, never choked.">
-        <Check icon="droplet" label="White page is transparent" sub="Flood from the sheet's edges through white: what it reaches is background and gets no ink; white inside a bordered sticker stays" checked={whiteBg} onChange={(v) => up({ whiteBg: v })} />
+        <Check icon="droplet" label="White page is transparent" sub="For a sheet on a flat white page: flood from the edges through white, what it reaches is background and gets no ink; white inside a bordered sticker stays. A PNG or PDF with its own transparency is taken exactly as it is, ticked or not." checked={whiteBg} onChange={(v) => up({ whiteBg: v })} />
         <Check icon="flip" label="Mirror the sheet" sub="Off (the sheet is printed face-up, as you see it). Only for a reverse print on clear film viewed through the back." checked={!!s.mirror} onChange={(v) => up({ mirror: v })} />
         <Check icon="droplet" label="Gloss varnish (V1)" sub="The top coat over the color; unchoked" checked={s.varnish !== false} onChange={(v) => up({ varnish: v })} />
         <div className="pe-row" style={{ gap: 8, alignItems: 'center', marginTop: 8 }}>
